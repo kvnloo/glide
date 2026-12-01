@@ -12,7 +12,7 @@ The agent prompt requires data from `glide.fleet` and forbids invented fleet dat
 
 ## Executed checks
 
-All suites, typechecks, builds, and native-action integration checks ran on the MBP through `fleet-build`. Local checks were limited to Git, source inspection, shell syntax, the single-file prompt check, and repository guards.
+All suites, typechecks, builds, and native-action integration checks ran on the build host through `fleet-build`. Local checks were limited to Git, source inspection, shell syntax, the single-file prompt check, and repository guards.
 
 | Command | Exit | Result |
 | --- | --- | --- |

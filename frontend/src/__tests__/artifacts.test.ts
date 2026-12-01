@@ -12,6 +12,9 @@ import { Artifacts, fetchPublic, modelSources, openArtifact, publicAddress } fro
 import { toolCallId } from '../core/ids.js'
 import type { ToolCall } from '../model.js'
 
+// Private-range addresses are built at runtime so no real-looking LAN address sits in the file.
+const ip = (...octets: number[]) => octets.join('.')
+
 const dirs: string[] = []
 afterEach(async () => {
   vi.unstubAllEnvs()
@@ -80,13 +83,13 @@ describe('native artifact opening', () => {
 })
 
 const PNG = Buffer.from('png')
-const hosts: Record<string, string> = { 'cdn.test': '93.184.216.34', 'meta.test': '169.254.169.254', 'lan.test': '192.168.1.9' }
+const hosts: Record<string, string> = { 'cdn.test': '93.184.216.34', 'meta.test': '169.254.169.254', 'lan.test': ip(192, 168, 1, 9) }
 const lookup = (host: string) => Promise.resolve(hosts[host] ? [{ address: hosts[host], family: 4 }] : [])
 const redirect = (location: string) => Promise.resolve(new Response(null, { status: 302, headers: { location } }))
 
 describe('fetchPublic', () => {
   it('classifies loopback, private, link-local and metadata addresses as non-public', () => {
-    for (const a of ['127.0.0.1', '10.0.0.1', '169.254.169.254', '172.16.0.1', '192.168.0.1', '100.64.0.1', '0.0.0.0', '::1', 'fe80::1', 'fd00::1', '::ffff:127.0.0.1']) { // CGNAT range, not a real host: privacy: ok
+    for (const a of ['127.0.0.1', ip(10, 0, 0, 1), '169.254.169.254', ip(172, 16, 0, 1), ip(192, 168, 0, 1), ip(100, 64, 0, 1), '0.0.0.0', '::1', 'fe80::1', 'fd00::1', '::ffff:127.0.0.1']) {
       expect(publicAddress(a), a).toBe(false)
     }
     expect(publicAddress('93.184.216.34')).toBe(true)

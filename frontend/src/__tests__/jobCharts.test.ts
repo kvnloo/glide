@@ -407,11 +407,11 @@ describe('chart memory', () => {
 })
 
 describe('log files', () => {
-  const env = { HOME: '/home/u', TMPDIR: '/var/tmp/' }
+  const env = { HOME: '/home/user', TMPDIR: '/var/tmp/' }
 
   it('finds where a command sends its output', () => {
     expect(outputFiles('pytest -x > /tmp/t.log 2>&1', env)).toEqual(['/tmp/t.log'])
-    expect(outputFiles('make 2>&1 | tee -a ~/build.log', env)).toEqual(['/home/u/build.log'])
+    expect(outputFiles('make 2>&1 | tee -a ~/build.log', env)).toEqual(['/home/user/build.log'])
     expect(outputFiles('cd /repo && npm test &> out/run.txt', env)).toEqual(['/repo/out/run.txt'])
     expect(outputFiles('bench >> "$TMPDIR/b.log"', env)).toEqual(['/var/tmp/b.log'])
     // Errors alone, /dev/null, unknown variables and relative paths without a `cd` are not output files.

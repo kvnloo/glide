@@ -458,7 +458,7 @@ describe('completionRequestForInput', () => {
 
   it('opens `@` only at the start of a word', () => {
     expect(word('daimon@daimon')).toBeNull()
-    expect(word('mail me@x.com')).toBeNull()
+    expect(word('mail me@example.com')).toBeNull()
     expect(word('@dai')).toBe('@dai')
     expect(word('see @src/app')).toBe('@src/app')
   })

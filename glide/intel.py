@@ -14,14 +14,16 @@ import sys
 import time
 
 from .child_env import child_env
+from . import localenv
 
 SOURCE_TIMEOUT = 5
 CACHE_SECONDS = 60
 MAX_BYTES = 1024 * 1024
 TABS = ("hill", "skills", "memory", "failures", "trace")
 SOURCES = ("climbs", "routes", "memory", "failures", "trace")
-_DEFAULT_OPS = Path("/mnt/zer0models/workspace/zer0/data/operations")  # privacy: ok
-_DEFAULT_EXPERIMENTS = Path("/mnt/zer0models/zer0-tier/experiments")  # privacy: ok
+# GLIDE_INTEL_OPS / GLIDE_INTEL_EXPERIMENTS (set in .env.local). Unset = per-user dirs; sources read as empty.
+_DEFAULT_OPS = Path(localenv.get("GLIDE_INTEL_OPS", str(Path.home() / ".local/share/glide/intel/operations")))
+_DEFAULT_EXPERIMENTS = Path(localenv.get("GLIDE_INTEL_EXPERIMENTS", str(Path.home() / ".local/share/glide/intel/experiments")))
 _CACHE: OrderedDict = OrderedDict()
 USAGE = "/intel [--json] [hill|skills|memory|failures|trace] | climb <id> | skill <name> | failure <sig>"
 
