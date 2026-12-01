@@ -490,6 +490,9 @@ frontend/src/shortcuts/__tests__/help.test.ts
 frontend/src/shortcuts/__tests__/model-cycle.test.ts
 frontend/src/shortcuts/__tests__/palette.test.ts
 frontend/src/shortcuts/actions.ts
+frontend/src/studio/studio.ts  # the Studio bridge spawns Tern; glide/ is the installable subplugin and stays free of it (glide/tests/test_frontend_boundary.py)
+frontend/src/studio/studioCommand.ts  # Studio bridge, see frontend/src/studio/studio.ts
+frontend/src/studio/studioRuntime.ts  # Studio bridge, see frontend/src/studio/studio.ts
 frontend/src/shortcuts/binding-preferences.ts
 frontend/src/shortcuts/model-cycle.ts
 frontend/src/shortcuts/model-recents.ts

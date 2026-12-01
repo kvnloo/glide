@@ -1,5 +1,5 @@
-import type { GlideHost } from '../../frontend/src/commands/glide.js'
-import type { EuiNativeHandle } from '../../frontend/src/eui/host.js'
+import type { GlideHost } from '../commands/glide.js'
+import type { EuiNativeHandle } from '../eui/host.js'
 import { studioCard, studioRuntime, studioSnapshot, type StudioSnapshot } from './studio.js'
 
 export async function studioCommand(host: GlideHost, project: string): Promise<void> {

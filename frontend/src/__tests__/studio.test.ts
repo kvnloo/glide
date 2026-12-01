@@ -2,10 +2,10 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { STUDIO_RUNTIME } from '../../../glide/frontend/studioRuntime.js'
+import { STUDIO_RUNTIME } from '../studio/studioRuntime.js'
 import { record } from '../wire/json.js'
 
-import { studioCard, studioSnapshot, studioTree } from '../../../glide/frontend/studio.js'
+import { studioCard, studioSnapshot, studioTree } from '../studio/studio.js'
 
 const project = {
   schema: 'fframestudio.project/1', id: 'atlas', title: 'Atlas launch',
