@@ -20,8 +20,8 @@ import { SessionState } from '../src/session/state.js'
 import { Transcript } from '../src/transcript/store.js'
 import { euiCardNode } from '../src/view/euiCard.js'
 import { record } from '../src/wire/json.js'
-import { studioSnapshot, studioTree } from '../../glide/frontend/studio.js'
-import { STUDIO_RUNTIME } from '../../glide/frontend/studioRuntime.js'
+import { studioSnapshot, studioTree } from '../src/studio/studio.js'
+import { STUDIO_RUNTIME } from '../src/studio/studioRuntime.js'
 
 const exec = promisify(execFile)
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))

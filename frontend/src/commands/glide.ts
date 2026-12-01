@@ -17,7 +17,7 @@ import { exportPalette, readWal, walFile, walPalette } from '../../../glide/fron
 import { GLIDE_THEMES, isGlideTheme, themeTokens } from '../../../glide/frontend/themes.js'
 import type { ThemeMode } from '../settings.js'
 import { focusTastePane, openTastePane, tasteBoard, tasteCard } from '../../../glide/frontend/taste.js'
-import { studioCommand } from '../../../glide/frontend/studioCommand.js'
+import { studioCommand } from '../studio/studioCommand.js'
 import { z0Onboarding } from '../../../glide/frontend/z0Onboarding.js'
 import * as z from 'zod/mini'
 import { focusBlock } from '../voice/orbit.js'
