@@ -28877,7 +28877,7 @@ async function focusTastePane(block2) {
   await promisify(execFile)("tern", ["focus", String(block2), "--json"], { timeout: 2e4, shell: false });
 }
 
-// ../glide/frontend/studio.ts
+// src/studio/studio.ts
 import { execFile as execFile2 } from "node:child_process";
 import { promisify as promisify2 } from "node:util";
 
@@ -28909,7 +28909,7 @@ function studioSnapshot(raw2) {
   return result;
 }
 
-// ../glide/frontend/studioRuntime.ts
+// src/studio/studioRuntime.ts
 var STUDIO_RUNTIME = String.raw`
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -28976,7 +28976,7 @@ try {
 }
 `;
 
-// ../glide/frontend/studio.ts
+// src/studio/studio.ts
 function studioTree(project2) {
   const items = [];
   let omitted = 0;
@@ -29042,7 +29042,7 @@ async function studioRuntime(action, project2 = "") {
   return reply2;
 }
 
-// ../glide/frontend/studioCommand.ts
+// src/studio/studioCommand.ts
 async function studioCommand(host2, project2) {
   const ref = host2.session.ref;
   const cards = host2.eui?.host;
