@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
-import type { EuiNativeCard } from '../../frontend/src/eui/host.js'
-import type { UiNode, UiParts } from '../../frontend/src/glideui/library.js'
-import { record } from '../../frontend/src/wire/json.js'
-import type { StudioSnapshot } from '../../frontend/src/wire/studio.js'
-export { studioSnapshot, type StudioSnapshot } from '../../frontend/src/wire/studio.js'
+import type { EuiNativeCard } from '../eui/host.js'
+import type { UiNode, UiParts } from '../glideui/library.js'
+import { record } from '../wire/json.js'
+import type { StudioSnapshot } from '../wire/studio.js'
+export { studioSnapshot, type StudioSnapshot } from '../wire/studio.js'
 import { STUDIO_RUNTIME } from './studioRuntime.js'
 
 /** Scene membership comes from the canonical app document, not a guessed layer format. */
