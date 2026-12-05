@@ -150,7 +150,7 @@ Keep this draft until the actual window tests and human inspection run.
 
 ## Sources and credit
 
-- OpenUI generation/compiler boundary: Hermes #456, by Kevin Rajan (@kvnloo),
+- OpenUI generation/compiler boundary: Hermes #456, by @kvnloo,
   building on Thesys/OpenUI contributors' language/core APIs; no OpenDesign code.
 - Native treemap/load/navigation/CSS concepts adapted from the closed OMP
   `experiment/native-visual-replies` study, file

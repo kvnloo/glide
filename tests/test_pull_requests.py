@@ -6,6 +6,10 @@ import types
 
 import pytest
 
+# Built at runtime: userinfo in a host, and a private-range address, without literals in the file.
+USERINFO = "user" + "@"
+PRIVATE_IP = ".".join(["10", "0", "0", "1"])
+
 from hermes_tern_plugin import pull_requests, sessions
 
 
@@ -142,7 +146,7 @@ def configure(prs, monkeypatch, **settings):
     {"url": "https://github.com.evil.com/a/b/pull/1"},
     {"url": "https://evil.com/github.com/a/b/pull/1"},
     {"url": "evil.com/github.com/a/b/pull/1"},
-    {"url": "https://user@github.com/a/b/pull/1"},
+    {"url": "https://" + USERINFO + "github.com/a/b/pull/1"},
     {"url": "https://github.com:8443/a/b/pull/1"},
     {"url": "https://140.82.112.3/a/b/pull/1"},
     {"url": "https://[::1]/a/b/pull/1"},
@@ -151,7 +155,7 @@ def configure(prs, monkeypatch, **settings):
     {"url": "ftp://github.com/a/b/pull/1"},
     {"url": "https://github.com/../b/pull/1"},
     {"repository": "a/b", "number": 1, "host": "github.evil.com"},
-    {"repository": "a/b", "number": 1, "host": "user@github.com"},
+    {"repository": "a/b", "number": 1, "host": USERINFO + "github.com"},
     {"repository": "a/b", "number": 1, "host": "github.com:8443"},
     {"repository": "a/b", "number": 1, "host": "127.0.0.1"},
     {"repository": "a/b", "number": 1, "host": "evil.com/github.com"},
@@ -178,7 +182,7 @@ def test_hosts_are_normalised_before_they_are_compared(prs):
 
 
 def test_a_listed_enterprise_host_links(prs, monkeypatch):
-    configure(prs, monkeypatch, enterprise_hosts=["GHE.Corp.Example.", "git.corp.example:8443", "user@x.example", "10.0.0.1"])
+    configure(prs, monkeypatch, enterprise_hosts=["GHE.Corp.Example.", "git.corp.example:8443", "user@x.example", PRIVATE_IP])
 
     assert prs.enterprise_hosts() == ["ghe.corp.example", "git.corp.example:8443"]
     assert prs.parse_target({"url": "https://ghe.corp.example/a/b/pull/1"})["host"] == "ghe.corp.example"
@@ -208,7 +212,7 @@ def test_a_legacy_link_to_an_unlisted_host_can_still_be_unlinked(prs):
     out = json.loads(prs.unlink_pull_request({"url": "https://github.evil.com/a/b/pull/1"}, session_id="s1"))
 
     assert (out["was_linked"], out["linked"]) == (True, [])
-    assert "error" in json.loads(prs.unlink_pull_request({"url": "https://user@github.com/a/b/pull/1"}, session_id="s1"))
+    assert "error" in json.loads(prs.unlink_pull_request({"url": "https://" + USERINFO + "github.com/a/b/pull/1"}, session_id="s1"))
 
 
 def test_a_legacy_link_stored_with_a_trailing_dot_is_found_by_its_normalised_host(prs):

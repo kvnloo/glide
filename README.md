@@ -120,6 +120,6 @@ It installs the committed checkout into a throwaway `HERMES_HOME`, validates the
 
 ## Credits and license
 
-Glide is by Kevin Rajan. Its Tern frontend started from [alt-glitch/hermes-tern](https://github.com/alt-glitch/hermes-tern) (MIT) by alt-glitch, which began as [can1357's ui-tsp](https://github.com/can1357/hermes-agent/tree/tern-frontend). Some UI patterns come from [T3 Code](https://github.com/pingdotgg/t3code).
+Glide is by kvnloo. Its Tern frontend started from [alt-glitch/hermes-tern](https://github.com/alt-glitch/hermes-tern) (MIT) by alt-glitch, which began as [can1357's ui-tsp](https://github.com/can1357/hermes-agent/tree/tern-frontend). Some UI patterns come from [T3 Code](https://github.com/pingdotgg/t3code).
 
 MIT. See [LICENSE](LICENSE) and the [Glide license](glide/LICENSE).

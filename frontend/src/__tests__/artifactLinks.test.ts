@@ -7,16 +7,16 @@ import { entryNode, type TranscriptContext } from '../view/transcript.js'
 
 import { tree } from './fakes.js'
 
-const cwd = '/home/agent/work'
+const cwd = '/home/user/work'
 
 describe('Hermes session file links', () => {
   it('resolves relative and absolute paths without falling back to the frontend cwd', () => {
-    expect(fileHref('docs/report.md', cwd)).toBe('file:///home/agent/work/docs/report.md')
+    expect(fileHref('docs/report.md', cwd)).toBe('file:///home/user/work/docs/report.md')
     expect(fileHref('/tmp/a b.svg', '')).toBe('file:///tmp/a%20b.svg')
     expect(fileHref('docs/report.md', '')).toBeUndefined()
-    expect(fileHref('../readme.md', cwd, { line: 10, endLine: 20 })).toBe('file:///home/agent/readme.md#L10-L20')
-    expect(fileHref('x.ts', cwd, { line: 12, col: 3 })).toBe('file:///home/agent/work/x.ts#L12C3')
-    expect(fileHref('x.ts', cwd, { line: -2 })).toBe('file:///home/agent/work/x.ts')
+    expect(fileHref('../readme.md', cwd, { line: 10, endLine: 20 })).toBe('file:///home/user/readme.md#L10-L20')
+    expect(fileHref('x.ts', cwd, { line: 12, col: 3 })).toBe('file:///home/user/work/x.ts#L12C3')
+    expect(fileHref('x.ts', cwd, { line: -2 })).toBe('file:///home/user/work/x.ts')
   })
 
   it('rejects other schemes, UNC paths, malformed and control-byte targets', () => {
@@ -38,7 +38,7 @@ describe('Hermes session file links', () => {
     ].join('\n')
     const result = rewriteLocalMarkdownLinks(input, cwd)
 
-    expect(result).toContain('[the plan](file:///home/agent/work/docs/my%20plan.md#L4-L7)')
+    expect(result).toContain('[the plan](file:///home/user/work/docs/my%20plan.md#L4-L7)')
     expect(result).toContain('[web](https://example.org)')
     expect(result).toContain('![img](a.png)')
     expect(result).toContain('    [indented](in-code.md)')
@@ -75,7 +75,7 @@ describe('artifact links survive cached transcript revisions', () => {
 
   it('uses the session folder, and invalidates a cached node when the host changes', () => {
     const local = JSON.stringify(tree(entryNode(turn, 'main.t', cx)))
-    expect(local).toContain('file:///home/agent/work/spec.md')
+    expect(local).toContain('file:///home/user/work/spec.md')
     const remote = JSON.stringify(tree(entryNode(turn, 'main.t', {
       ...cx, links: { cwd, hostLocal: false, media: false }
     })))

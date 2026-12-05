@@ -15,7 +15,7 @@ SPEC.loader.exec_module(provenance)
 
 def git(repo, *args):
     return subprocess.run(
-        ["git", "-C", str(repo), "-c", "user.name=Bundle test", "-c", "user.email=bundle@example.invalid", *args],
+        ["git", "-C", str(repo), "-c", "user.name=Bundle test", "-c", "user.email=bundle@example.com", *args],
         check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     ).stdout.strip()
 

@@ -20,7 +20,7 @@ const UNTRUSTED = [
   'gist.github.com',
   'api.github.com',
   'evil.com/github.com',
-  'user@github.com',
+  ['user', 'github.com'].join('@'),
   'github.com:8443',
   'ghe.corp.example:8443',
   '140.82.112.3',

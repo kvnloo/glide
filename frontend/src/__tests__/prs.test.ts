@@ -62,11 +62,11 @@ describe('parseBody', () => {
   })
 
   it('links #N to the repository and @login to the profile, as GitHub does, but not in code or links', () => {
-    const [part] = parseBody('Fixes #12, thanks @ana-b. See `#34` and [#56](https://x.dev) or me@ana.dev.', { repo: 'https://github.com/acme/app' })
+    const [part] = parseBody('Fixes #12, thanks @ana-b. See `#34` and [#56](https://x.dev) or me@example.com.', { repo: 'https://github.com/acme/app' })
 
     expect(part).toEqual({
       kind: 'md',
-      text: 'Fixes [#\u206012](https://github.com/acme/app/issues/12), thanks [@ana-b](https://github.com/ana-b). See `#34` and [#56](https://x.dev) or <me@ana.dev>.'
+      text: 'Fixes [#\u206012](https://github.com/acme/app/issues/12), thanks [@ana-b](https://github.com/ana-b). See `#34` and [#56](https://x.dev) or <me@example.com>.'
     })
   })
 
