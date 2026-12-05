@@ -92,7 +92,7 @@ def test_vendoring_records_the_commit_and_hashes(tmp_path, monkeypatch):
     check = _tool("check_shared_theme")
     src = _upstream(tmp_path / "src", ["inbox", "chat"])
     subprocess.run(["git", "init", "-q", str(src)], check=True)
-    subprocess.run(["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    subprocess.run(["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x"], check=True)
     shared = tmp_path / "out"
     monkeypatch.setattr(check, "SHARED", shared)
     monkeypatch.setattr(check, "PIN", shared / "PIN.json")

@@ -52,7 +52,7 @@ Its official [debugging guide](https://docs.stencil.so/tern/guides/debugging.htm
 and [script contract](https://docs.stencil.so/tern/scripts/index.html) distinguish
 ordinary `--control` windows from headless fixtures that do not load user plugins.
 
-Credit Kevin Rajan for the isolated native-artifact experiment; Can Bölük / Stencil
+Credit @kvnloo for the isolated native-artifact experiment; Can Bölük / Stencil
 Labs and OMP/Tern contributors for the script/renderer contracts; Thesys/OpenUI,
 Brit, bmdavis419/T3 Code and Hermes contributors for the underlying generation,
 presentation and verified-lifecycle work. Existing provenance remains in README.

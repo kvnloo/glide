@@ -516,9 +516,9 @@ def test_other_known_cluster_node_never_becomes_remote_command(monkeypatch, tmp_
 
 def test_local_tailnet_alias_does_not_duplicate_host(monkeypatch, tmp_path):
     vals = host_sources()
-    vals["tailscale"]["Self"]["HostName"] = "groot"
-    vals["k3s"]["items"][0]["metadata"]["name"] = "groot"
-    vals["k3s"]["items"][1]["spec"]["nodeName"] = "groot"
+    vals["tailscale"]["Self"]["HostName"] = "host-a"
+    vals["k3s"]["items"][0]["metadata"]["name"] = "host-a"
+    vals["k3s"]["items"][1]["spec"]["nodeName"] = "host-a"
     sources(monkeypatch, vals)
     hosts = fleet.card(tmp_path, "hosts")["data"]["hosts"]
     assert len(hosts) == 2 and hosts[0]["k3s"]["pods"]

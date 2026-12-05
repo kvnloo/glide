@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Glide: a local corrections memory for Hermes Agent (community plugin)"
 readme = "README.md"
 license = { text = "MIT" }
-authors = [{ name = "Kevin Rajan" }]
+authors = [{ name = "kvnloo" }]
 requires-python = ">=3.11"
 dependencies = []
 
