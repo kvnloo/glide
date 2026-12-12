@@ -645,3 +645,4 @@ frontend/src/figures.ts  # upstream: alt-glitch/hermes-tern PR 64 (merged upstre
 frontend/src/replyParts.ts  # upstream: alt-glitch/hermes-tern PR 64 (merged upstream; leaves this list at the next upstream sync)
 render_hints.py  # upstream: alt-glitch/hermes-tern PR 64 (merged upstream; leaves this list at the next upstream sync)
 tests/test_render_hints.py  # upstream: alt-glitch/hermes-tern PR 64 (merged upstream; leaves this list at the next upstream sync)
+tests/test_issue_408.py  # temporary: interim requires_hermes gate for #408; delete with the bound once Hermes ships public APIs
