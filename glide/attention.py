@@ -6,7 +6,8 @@ Optional sources, each read through its own JSON surface so neither is required:
 - Flowkit's loopback `GET /v1/state`: a flow likelihood with confidence. Never raw heart data.
 Without them Glide learns peak hours and a usual stop time from Hermes session timestamps alone.
 
-State lives in <profile>/glide/attention.json. Nothing leaves the machine. Flow likelihood is an
+State lives in <profile>/glide/attention.json (path contract: `resolve_attention_path`,
+docs/attention.md). Nothing leaves the machine. Flow likelihood is an
 estimate, not a diagnosis.
 """
 
@@ -20,6 +21,7 @@ import urllib.request
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Mapping
 
 from . import source
 
@@ -32,8 +34,56 @@ _EVENING = frozenset({"WIND_DOWN", "PRE_SLEEP", "SLEEP"})
 CLASSES = ("critical", "decision", "report", "digest")
 
 
+ENV_PATH = "GLIDE_ATTENTION_PATH"
+_REL = Path("glide") / "attention.json"
+
+
+def _env(env: Mapping[str, str] | None) -> Mapping[str, str]:
+    return os.environ if env is None else env
+
+
+def _override(env: Mapping[str, str]) -> Path | None:
+    raw = env.get(ENV_PATH)
+    return Path(raw).expanduser() if isinstance(raw, str) and raw.strip() else None
+
+
+def resolve_attention_path(home: Path | str | None = None, env: Mapping[str, str] | None = None) -> Path:
+    """The one place Glide WRITES attention.json (and reads it for read-modify-write).
+
+    1. `GLIDE_ATTENTION_PATH`, when set and non-empty;
+    2. `<home>/glide/attention.json`, for an explicit Hermes home or profile;
+    3. `~/.local/state/glide/attention.json`.
+    """
+    env = _env(env)
+    return _override(env) or (Path(home).expanduser() / _REL if home else Path.home() / ".local" / "state" / _REL)
+
+
+def attention_read_candidates(home: Path | str | None = None, env: Mapping[str, str] | None = None) -> list[Path]:
+    """Where an external reader (limitless, the home blocker_push) should look, first match wins.
+
+    `GLIDE_ATTENTION_PATH`, an explicit `home` if given, `$HERMES_HOME/glide/attention.json`,
+    `~/.hermes/profiles/tek/glide/attention.json`, `~/.local/state/glide/attention.json`,
+    `~/.config/glide/attention.json`. Duplicates are dropped; nothing is checked for existence."""
+    env, user = _env(env), Path.home()
+    hermes = env.get("HERMES_HOME")
+    found = [_override(env), Path(home).expanduser() / _REL if home else None,
+             Path(hermes).expanduser() / _REL if hermes and hermes.strip() else None,
+             user / ".hermes" / "profiles" / "tek" / _REL, user / ".local" / "state" / _REL,
+             user / ".config" / _REL]
+    out: list[Path] = []
+    for path in found:
+        if path is not None and path not in out:
+            out.append(path)
+    return out
+
+
+def find_attention_path(home: Path | str | None = None, env: Mapping[str, str] | None = None) -> Path | None:
+    """The first existing file in `attention_read_candidates`, or None."""
+    return next((p for p in attention_read_candidates(home, env) if p.is_file()), None)
+
+
 def _path(home: Path) -> Path:
-    return home / "glide" / "attention.json"
+    return resolve_attention_path(home)
 
 
 def load(home: Path) -> dict:
@@ -45,11 +95,15 @@ def load(home: Path) -> dict:
 
 
 def save(home: Path, state: dict) -> None:
+    """Atomic: write a sibling temp file, then `os.replace`, so a reader never sees half a file."""
     path = _path(home)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(state, indent=1))
-    os.replace(tmp, path)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(json.dumps(state, indent=1))
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _run(argv: list[str]) -> str | None:

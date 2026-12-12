@@ -42,4 +42,33 @@ Files written before this key existed load unchanged; the other keys (`block`, `
 
 ## Data
 
-Everything stays in `<profile>/glide/attention.json` and the read-only session database. No network calls except the optional loopback Flowkit read.
+Everything stays in `attention.json` (see [Path contract](#path-contract)) and the read-only session database. No network calls except the optional loopback Flowkit read.
+
+## Path contract
+
+One state file, one resolver: `glide.attention.resolve_attention_path()`. Other tools that read the file (Limitless, the home blocker push) use the read order below instead of guessing.
+
+**Write target** (first match wins):
+
+1. `$GLIDE_ATTENTION_PATH` (non-empty; `~` expands)
+2. `<profile>/glide/attention.json`, when the caller passes a profile home (the plugin always does)
+3. `~/.local/state/glide/attention.json`
+
+**Read search order** (`attention_read_candidates()`; `find_attention_path()` returns the first that exists):
+
+1. `$GLIDE_ATTENTION_PATH`
+2. `<explicit profile>/glide/attention.json`, if given
+3. `$HERMES_HOME/glide/attention.json`
+4. `~/.hermes/profiles/tek/glide/attention.json`
+5. `~/.local/state/glide/attention.json`
+6. `~/.config/glide/attention.json`
+
+Writes are atomic: a temp file in the same directory, then `os.replace`, so a reader never sees a partial file. A missing or malformed file loads as the empty state.
+
+**Fields** (the set Limitless pins; there is no `schema_version`, so adding a key is a contract change):
+
+- top level: `block`, `queue`, `resume`, `nudged`, and `wind_down` once a wind-down has run
+- `block`: `start`, `end` (epoch seconds, float), `minutes`
+- `queue[]`: `title`, `body`, `cls`, `at`
+- `resume`: `saved`, `night`, `title`, `last_asks`, `queued`
+- `wind_down`: `started`, `by`, `ended`
