@@ -15,15 +15,15 @@ afterEach(() => vi.clearAllMocks())
 type FleetHost = Parameters<typeof fleetIntent>[0]
 
 const hosts = (kind = 'Hermes', id = 'ayo') => decodeEuiKit({ kind: 'fleet-hosts', app: 'k3s', data: { hosts: [{
-  id: 'groot', online: true, harnesses: [{ kind, agents: [{ id, name: 'ayo', state: 'working' }] }],
+  id: 'host-a', online: true, harnesses: [{ kind, agents: [{ id, name: 'ayo', state: 'working' }] }],
   k3s: { pods: [['z0', 'litellm', 'Running', 0, '']] }
 }] } })
 const portfolio = (url?: string) => decodeEuiKit({ kind: 'fleet-portfolio', app: 'dash', data: { portfolios: { glide: { products: [{ id: 'glide', features: [{ id: 'cards', tasks: [{ id: 'g3', label: 'fleet + factory cards', ...(url ? { url } : {}) }] }] }] } } } })
 const factory = (url?: string) => decodeEuiKit({ kind: 'fleet-factory', app: 'aodl', data: { nodes: [{ id: 'c2', label: 'HOSS12-SALV-77', ...(url ? { url } : {}) }] } })
-const agent = { host: 'groot', agent: 'ayo' }
+const agent = { host: 'host-a', agent: 'ayo' }
 const task = { product: 'glide', feature: 'cards', task: 'g3' }
 const node = { node: 'c2' }
-const pod = { host: 'groot', ns: 'z0', name: 'litellm' }
+const pod = { host: 'host-a', ns: 'z0', name: 'litellm' }
 function setup() {
   const transcript = new Transcript()
   const notice = vi.fn((...args: Parameters<FleetHost['notice']>) => transcript.notice(...args))
@@ -94,7 +94,7 @@ describe('fleet fixed action routes', () => {
       .mockResolvedValueOnce({ output: JSON.stringify({ text: 'Stock pod details' }) })
     await fleetIntent(f.host, hosts(), { action: 'open-pod', entities: pod }, f.context)
     expect(f.request).toHaveBeenCalledWith('command.dispatch', {
-      name: 'fleet', arg: 'pod {"host":"groot","ns":"z0","name":"litellm"}', session_id: 'fixture-session'
+      name: 'fleet', arg: 'pod {"host":"host-a","ns":"z0","name":"litellm"}', session_id: 'fixture-session'
     })
     expect(f.panel).toHaveBeenCalledWith('z0/litellm', 'Stock pod details')
   })
@@ -124,7 +124,7 @@ describe('fleet fixed action routes', () => {
     expect(f.request).not.toHaveBeenCalled()
   })
 
-  it.each([undefined, 'javascript:alert(1)', 'file:///tmp/not-allowed', 'https://user:secret@example.test', 'not a url'])('rejects unavailable or unsafe URL %s visibly', async url => {
+  it.each([undefined, 'javascript:alert(1)', 'file:///tmp/not-allowed', 'https://user:secret@example.com', 'not a url'])('rejects unavailable or unsafe URL %s visibly', async url => {
     const f = setup()
     await fleetIntent(f.host, factory(url), { action: 'open-node', entities: node }, f.context)
     expect(openUrl).not.toHaveBeenCalled()

@@ -68,14 +68,14 @@ describe('format', () => {
   })
 
   it('puts ~ for home, and makes a path relative to the working folder', () => {
-    expect(homeTilde('/home/u/code/x', '/home/u')).toBe('~/code/x')
-    expect(homeTilde('/opt/x', '/home/u')).toBe('/opt/x')
-    expect(homeTilde('/home/u/x', undefined)).toBe('/home/u/x')
+    expect(homeTilde('/home/user/code/x', '/home/user')).toBe('~/code/x')
+    expect(homeTilde('/opt/x', '/home/user')).toBe('/opt/x')
+    expect(homeTilde('/home/user/x', undefined)).toBe('/home/user/x')
 
-    const where = { cwd: '/home/u/code/', home: '/home/u' }
+    const where = { cwd: '/home/user/code/', home: '/home/user' }
 
-    expect(relativePath('/home/u/code/src/a.ts', where)).toBe('src/a.ts')
-    expect(relativePath('/home/u/notes.md', where)).toBe('~/notes.md')
+    expect(relativePath('/home/user/code/src/a.ts', where)).toBe('src/a.ts')
+    expect(relativePath('/home/user/notes.md', where)).toBe('~/notes.md')
     expect(relativePath('./b.ts', where)).toBe('b.ts')
     expect(relativePath('/etc/hosts', where)).toBe('/etc/hosts')
   })

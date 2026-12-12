@@ -25,8 +25,10 @@ import time
 
 try:
     from .child_env import child_env
+    from . import localenv
 except ImportError:  # run as a script (_source_process)
     from child_env import child_env
+    import localenv
 
 SOURCE_TIMEOUT = 5
 MAX_BYTES = 2 * 1024 * 1024
@@ -34,7 +36,8 @@ MAX_ENTRIES = 2048
 MAX_HOSTS = 128
 MAX_ROWS = 256
 MAX_NODES = 60
-_DEFAULT_ROOT = Path("/mnt/zer0models/workspace/zer0")  # privacy: ok
+# GLIDE_FLEET_ROOT (set in .env.local): the factory workspace root. Unset = a per-user dir; sources read as empty.
+_DEFAULT_ROOT = Path(localenv.get("GLIDE_FLEET_ROOT", str(Path.home() / ".local/share/glide/fleet"))).expanduser()
 _CARDS: OrderedDict = OrderedDict()
 _REPOS: OrderedDict = OrderedDict()
 _DEADLINE: float | None = None

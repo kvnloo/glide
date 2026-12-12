@@ -124,7 +124,7 @@ The current package has **no live UI wiring or measured rendering speedup**.
 
 ## Provenance
 
-Credit **Kevin Rajan (@kvnloo)** for the OpenUI correction and native artifact
+Credit **@kvnloo** for the OpenUI correction and native artifact
 experiment; **Thesys/OpenUI contributors** for the language, parser and prompt
 API; **Brit** for the explainer/ompish direction; **bmdavis419 and T3 Code
 contributors** for the preview/verify/publish reference; and **Can Bölük / Stencil

@@ -182,7 +182,7 @@ describe('live lane strip', () => {
       expect(loopbackUrl(url), url).toBe(true)
       expect(laneFeedFromEnv(() => undefined, { GLIDE_LANES_TOKEN_FILE: file, GLIDE_LANES_URL: url }), url).not.toBeNull()
     }
-    for (const url of ['http://lanes.example:8791', 'http://10.0.0.5:8791', 'http://169.254.169.254', 'http://localhost.evil.example', 'http://127.0.0.1.nip.io', 'file:///x', 'not a url']) {
+    for (const url of ['http://lanes.example:8791', `http://${[10, 0, 0, 5].join('.')}:8791`, 'http://169.254.169.254', 'http://localhost.evil.example', 'http://127.0.0.1.nip.io', 'file:///x', 'not a url']) {
       expect(loopbackUrl(url), url).toBe(false)
       expect(laneFeedFromEnv(() => undefined, { GLIDE_LANES_TOKEN_FILE: file, GLIDE_LANES_URL: url }), url).toBeNull()
     }

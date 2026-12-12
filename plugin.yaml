@@ -4,7 +4,7 @@ version: 0.2.0
 manifest_version: 2
 kind: standalone
 description: "Glide: an agent workspace for Hermes in Tern. Native cards for focus blocks and digests, opt-in corrections memory, a Socratic council, voice lanes, your fleet and live composer widgets, in Glide's own Tern frontend. Adds `hermes tern` and `hermes glide`."
-author: "Kevin Rajan; Tern frontend base by alt-glitch"
+author: "kvnloo; Tern frontend base by alt-glitch"
 license: MIT
 homepage: https://github.com/kvnloo/glide
 tags: [glide, tern, tui, frontend, memory, attention]

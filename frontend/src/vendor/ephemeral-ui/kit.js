@@ -26375,8 +26375,8 @@ void main() {
   // ../../ephemeral-ui-pages/js/fleet-data.js
   var HOSTS = [
     {
-      id: "groot",
-      label: "groot",
+      id: "host-a",
+      label: "host-a",
       role: "Workstation \xB7 k3s server",
       online: true,
       gauges: { cpu: 62, mem: 81, swap: 34, disk: 88, gpu: 71 },

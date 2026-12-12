@@ -44,11 +44,11 @@ class SkillRouterState:
 
 # ---- Built-in catalog (can be extended by the user) --------------------------
 
-# These mirror the categories and rules Kevin actually uses.
+# These mirror the categories and rules the author actually uses.
 BUILTIN_CATEGORIES: dict[str, CategoryRule] = {
     "host_hygiene": CategoryRule(
         category="host_hygiene",
-        rule="CPU-heavy work goes to MBP/k3s fleet; GPU work stays on groot",
+        rule="CPU-heavy work goes to the build/k3s fleet; GPU work stays on the GPU host",
         preferred_order=(
             "home-k3s-fleet",
             "remote-agent-orchestration",

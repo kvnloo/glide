@@ -109,7 +109,7 @@ Status: blocked at G0. Infrastructure is committed, but neither requested explor
 
 The initial contract test failed with `ModuleNotFoundError: canary` before implementation. The final suite covers copy-only injection, idempotency, provider-gap classification, recall isolation, minimum 10% sampling, paired-run identity, plan-only budget guards, deletion despite usage-query failure, empty planner rejection, checked-in pair selection, and private runtime defaults.
 
-Small single-file checks ran locally at `nice -n 10`. The contract suite, Python compilation, Bash syntax checks, and JavaScript syntax checks also ran on the MBP through `fleet-build`. Fleet receipts include `fleet-mbp-67cdbc3020b64b98` and `fleet-mbp-07be3316fdd7457f`, both exit 0. The final rerun, `fleet-mbp-146fc09772364390`, passed all 11 contract tests plus Python, Bash, and JavaScript syntax checks with exit 0.
+Small single-file checks ran locally at `nice -n 10`. The contract suite, Python compilation, Bash syntax checks, and JavaScript syntax checks also ran on the build host through `fleet-build`. Fleet receipts include `fleet-mbp-67cdbc3020b64b98` and `fleet-mbp-07be3316fdd7457f`, both exit 0. The final rerun, `fleet-mbp-146fc09772364390`, passed all 11 contract tests plus Python, Bash, and JavaScript syntax checks with exit 0.
 
 Chrome actually loaded the frozen kit on Boat. The final rendered receipt at `runs/boat/20261111T230627Z/g0/runs/g0/rendered-check.json` confirms all four planted defects:
 

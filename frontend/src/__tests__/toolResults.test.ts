@@ -127,7 +127,7 @@ describe('retained web extraction pages', () => {
   it('offers only long page contents in returned order and keeps page identity', () => {
     const web = call('web_extract', {}, { result: { results: [
       { content: 'a'.repeat(4001) }, null, { content: 4 }, { content: 'short' },
-      { content: 'b'.repeat(4000) + 'TAIL', url: 'https://user:secret@example.invalid' }
+      { content: 'b'.repeat(4000) + 'TAIL', url: 'https://user:secret@example.com' }
     ] } })
     const h = harness([long('generic', 'g'.repeat(4001)), web])
     const found = retainedResults(h.transcript.entries)
@@ -152,8 +152,8 @@ describe('retained web extraction pages', () => {
   })
 
   it('distinguishes same-sized entries from different calls without showing URLs', () => {
-    const first = call('web_extract', {}, { result: { results: [{ content: 'a'.repeat(4001), url: 'https://a:secret@example.invalid' }] } })
-    const second = call('web_extract', {}, { result: { results: [{ content: 'b'.repeat(4001), url: 'https://b:secret@example.invalid' }] } })
+    const first = call('web_extract', {}, { result: { results: [{ content: 'a'.repeat(4001), url: 'https://a:secret@example.com' }] } })
+    const second = call('web_extract', {}, { result: { results: [{ content: 'b'.repeat(4001), url: 'https://b:secret@example.com' }] } })
     const h = harness([first, second])
     h.open()
     expect(h.draw()).toContain('web_extract #1 · entry 1')

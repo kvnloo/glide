@@ -169,7 +169,7 @@ describe('the approval sheet', () => {
   })
 
   it('shows the whole command, wrapped', () => {
-    const command = `cd /home/x/worktree && ${'for f in a b c; do echo $f; done && '.repeat(6)}true`
+    const command = `cd /home/user/worktree && ${'for f in a b c; do echo $f; done && '.repeat(6)}true`
     const { overlay } = open('approval', { command })
     const tree = JSON.stringify(overlay.node(assignedRoot(overlay)))
 
