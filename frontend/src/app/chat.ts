@@ -53,6 +53,8 @@ import { type ChatStores, chatStores, disposeStores } from './stores.js'
 
 /** How long quitting waits for the sessions to detach. */
 const QUIT_DETACH_MS = 1500
+/** How long it waits for a recording's microphone: one that opens after the pane is gone has nobody to close it, and a Bluetooth one takes seconds. */
+const QUIT_VOICE_MS = 5000
 
 /** Runs the Tern frontend until the user quits; resolves the exit code. */
 export class App implements ChatPorts {
@@ -179,10 +181,8 @@ export class App implements ChatPorts {
     const code = await this.#done.promise
     // Bounded, as Ink's deferExitForClose: a dead socket must not hold the terminal. The plugin hears
     // that this pane stops showing the session (bounded too; a dead pane counts for nothing anyway).
-    await Promise.all([
-      s.viewer.leave(this.session.ref),
-      Promise.race([Promise.all([this.voice.leave(), s.life.leaveAll('tui_shutdown')]), new Promise(resolve => s.timers.timeout(() => resolve(undefined), QUIT_DETACH_MS))])
-    ])
+    const within = (ms: number, leaving: Promise<unknown>) => Promise.race([leaving, new Promise(resolve => s.timers.timeout(() => resolve(undefined), ms))])
+    await Promise.all([s.viewer.leave(this.session.ref), within(QUIT_VOICE_MS, this.voice.leave()), within(QUIT_DETACH_MS, s.life.leaveAll('tui_shutdown'))])
     this.dispose()
     // The record goes before the pane hands the terminal back: a `done` would outlive the session.
     s.programStatus.clear()

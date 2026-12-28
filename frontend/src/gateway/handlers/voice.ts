@@ -5,7 +5,7 @@ import type { Handlers } from '../dispatch.js'
 
 /** What the voice events reach of the app. */
 export interface VoiceCx {
-  readonly voice: Pick<Voice, 'onPartial' | 'onStatus' | 'onTranscript'>
+  readonly voice: Pick<Voice, 'onInterrupted' | 'onPartial' | 'onStatus' | 'onTranscript'>
 }
 
 export const voiceHandlers = {
@@ -23,6 +23,12 @@ export const voiceHandlers = {
     }
 
     return 'render'
+  },
+
+  'voice.interrupted': (ev, cx) => {
+    cx.voice.onInterrupted(ev.session_id)
+
+    return 'quiet'
   },
 
   'voice.transcript': (ev, cx) => {

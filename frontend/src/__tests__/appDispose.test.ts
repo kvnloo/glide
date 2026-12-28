@@ -213,4 +213,22 @@ describe('quitting', () => {
     await expect(done).resolves.toBe(0)
     expect(close).toHaveBeenCalledTimes(1)
   })
+
+  it('waits longer for a microphone that is still opening, and closes it', async () => {
+    const { app, done, gw, tern } = await started()
+    const opening = Promise.withResolvers<unknown>()
+    gw.handlers.set('voice.record', p => (p['action'] === 'stop' ? { status: 'stopped' } : opening.promise))
+    const close = vi.spyOn(tern.session, 'close')
+    app.stores.voice.toggle()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+    app.quit()
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(close).not.toHaveBeenCalled()
+
+    opening.resolve({ status: 'recording' })
+    await vi.advanceTimersByTimeAsync(0)
+    await expect(done).resolves.toBe(0)
+    expect(gw.sent('voice.record').map(p => p['action'])).toEqual(['start', 'stop'])
+  })
 })

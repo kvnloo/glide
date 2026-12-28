@@ -84,6 +84,8 @@ export class Voice {
   #draftOnly = false
   /** The conversation whose replies are read aloud. */
   #aloud: string | null = null
+  /** The session whose reply the user just talked over: what was said comes next, without a recording. */
+  #interrupted: string | undefined
 
   constructor(host: VoiceHost) {
     this.#host = host
@@ -177,13 +179,14 @@ export class Voice {
         this.#host.transcript.notice(TRANSCRIBING)
         break
 
+      case 'finishing':
       case 'stranded':
+        // Asks again: the idle this waits for may have been lost, in a reload or with the connection.
         this.#stop(c)
         this.#finishing()
         break
 
       case 'dropped':
-      case 'finishing':
         this.#finishing()
         break
     }
@@ -249,7 +252,6 @@ export class Voice {
 
   #strand(c: Capture) {
     c.phase = 'stranded'
-    c.ending = false
   }
 
   #start() {
@@ -312,6 +314,7 @@ export class Voice {
       c.phase = 'finishing'
     }
 
+    c.ending = false
     c.sent = this.#askStop(c)
   }
 
@@ -388,7 +391,12 @@ export class Voice {
     this.#partial = text.trim()
   }
 
-  /** What was said in the shown session `sid`, once: sent with the draft. Without a recording of it, it is a spoken interruption's. */
+  /** The user talked over session `sid`'s reply; Hermes says so before it sends the words. */
+  onInterrupted(sid: string | undefined) {
+    this.#interrupted = sid
+  }
+
+  /** What was said in the shown session `sid`, once: sent with the draft. */
   onTranscript(p: VoiceTranscriptPayload, sid: string | undefined) {
     const c = this.#capture?.sid === sid ? this.#capture : undefined
 
@@ -398,14 +406,16 @@ export class Voice {
 
     const text = p.text?.trim()
 
-    // A recording's words are used once, and never when it was dropped; an interruption's belong to the
-    // session shown, not to one being switched to.
-    if (!text || (c ? !this.phase : this.#host.switching())) {
+    // A recording's words are used once, and never when it was dropped, even if they come after the pane
+    // forgot it; an interruption's belong to the session shown, not to one being switched to.
+    if (!text || (c ? !this.phase : this.#interrupted !== sid || this.#host.switching())) {
       return
     }
 
     if (c) {
       this.#settle(c)
+    } else {
+      this.#interrupted = undefined
     }
 
     this.#host.deliver(text, !this.#draftOnly)

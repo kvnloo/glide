@@ -24,12 +24,18 @@ const all = (n: Node): Node[] => [n, ...n.children.flatMap(c => (c instanceof No
 /** The app with voice on, whose gateway opens the microphone as asked, and says it transcribes before it answers a stop. */
 function talking(replies: Parameters<typeof setup>[0] = {}) {
   let recording = false
+  let transcribing = false
   const pane = setup({
     'voice.record': p => {
+      if (p['action'] === 'start' && transcribing) {
+        return { status: 'busy' }
+      }
+
       const was = recording
       recording = p['action'] === 'start'
 
       if (was && !recording) {
+        transcribing = true
         pane.emit('event', { payload: { state: 'transcribing' }, session_id: p['session_id'], type: 'voice.status' })
       }
 
@@ -40,6 +46,7 @@ function talking(replies: Parameters<typeof setup>[0] = {}) {
 
   /** A voice event of the shown session, or of `sid`. */
   const hear = async (type: string, payload: Record<string, unknown>, sid = 's1') => {
+    transcribing &&= payload['state'] !== 'idle'
     pane.emit('event', { payload, session_id: sid, type })
     await settle()
   }
@@ -151,18 +158,57 @@ describe('a recording', () => {
     await p.press(RECORD)
     await p.press(key('escape'))
     await p.press(RECORD)
-    expect(p.actions()).toEqual(['start', 'stop'])
     expect(p.said()).toContain('Still finishing the last recording')
+    expect(p.app.stores.voice.phase).toBeUndefined()
+
+    await p.press(RECORD)
+    expect(p.said()).toContain('Still transcribing')
+    expect(p.app.stores.voice.phase).toBeUndefined()
+    await p.hear('voice.transcript', { text: 'never mind' }, 's1')
+    expect(p.prompts()).toEqual([])
 
     await p.app.stores.life.newSession()
     await p.press(RECORD)
-    expect(p.actions()).toEqual(['start', 'stop'])
+    expect(p.app.stores.voice.phase).toBeUndefined()
 
-    await p.hear('voice.transcript', { text: 'never mind' }, 's1')
     await p.hear('voice.status', { state: 'idle' }, 's1')
     expect(p.prompts()).toEqual([])
     await p.press(RECORD)
     expect(p.sent('voice.record').at(-1)).toEqual({ action: 'start', session_id: 's2' })
+    expect(p.app.stores.voice.phase).toBe('listening')
+  })
+
+  it('records again when the end of a dropped one was lost', async () => {
+    let open = false
+    const p = talking({
+      // Done transcribing at once, and its idle never reaches the pane.
+      'voice.record': r => {
+        if (r['action'] === 'stop' && open) {
+          p.emit('event', { payload: { state: 'transcribing' }, session_id: 's1', type: 'voice.status' })
+        }
+
+        open = r['action'] === 'start'
+
+        return { status: open ? 'recording' : 'stopped' }
+      }
+    })
+    await p.press(RECORD)
+    await p.press(key('escape'))
+    await p.press(RECORD)
+    expect(p.said()).toContain('Still finishing the last recording')
+    await p.press(RECORD)
+    expect(p.app.stores.voice.phase).toBe('listening')
+  })
+
+  it('takes words without a recording only from an interruption', async () => {
+    const p = talking()
+    await p.hear('voice.transcript', { text: 'from another pane' })
+    expect(p.prompts()).toEqual([])
+
+    await p.hear('voice.interrupted', {})
+    await p.hear('voice.transcript', { text: 'wait, the other file' })
+    await p.hear('voice.transcript', { text: 'wait, the other file' })
+    expect(p.prompts()).toEqual(['wait, the other file'])
   })
 
   it('drops the recording as a session switch begins: its words are not the next session’s', async () => {
@@ -174,6 +220,7 @@ describe('a recording', () => {
     await p.hear('voice.transcript', { text: 'for the old one' })
     await p.hear('voice.status', { state: 'idle' })
     // Nor what an interruption hears, or a new recording would.
+    await p.hear('voice.interrupted', {})
     await p.hear('voice.transcript', { text: 'this neither' })
     await p.press(RECORD)
 

@@ -42,7 +42,6 @@ export const IGNORED = [
   'tip.show',
   'tool.output_risk',
   'tool.progress',
-  'voice.interrupted',
   'wake.detected'
 ] as const satisfies readonly EventName[]
 
