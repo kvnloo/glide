@@ -9,6 +9,7 @@ import type { GatewayClient } from '@hermes/shared/gateway-client'
 import { type LiveSessionId, newInputId } from '../core/ids.js'
 import type { SessionTicket } from '../session/state.js'
 import type { Transcript } from '../transcript/store.js'
+import { endedVoice } from '../voice/control.js'
 import { rpc } from '../wire/rpc.js'
 
 import type { Activity } from './activity.js'
@@ -111,6 +112,8 @@ export interface RouterHost {
   ticket(): SessionTicket
   /** Puts a prompt that did not go back into the composer. */
   restore(prompt: Prompt): void
+  /** The gateway took a prompt as a stop phrase: voice ended, and no turn starts. */
+  voiceEnded(): void
   /** Asks for a render. */
   changed(): void
 }
@@ -186,7 +189,9 @@ export class PromptRouter {
       return
     }
 
-    if (r.ok) {
+    if (r.ok && r.voiceEnded) {
+      host.voiceEnded()
+    } else if (r.ok) {
       host.transcript.steer(shownText(prompt), Date.now(), { redirect: mode !== 'steer' })
     } else {
       if (r.error) {
@@ -287,7 +292,14 @@ export class PromptRouter {
       submission_id: submission,
       text,
       ...(queued ? { queued } : {}),
+      ...(prompt.kind === 'typed' && prompt.spoken ? { voice_turn: true } : {}),
       ...(attachments.length ? { attachments } : {})
+    }).then(r => {
+      if (endedVoice(r)) {
+        host.activity.endBusy(row)
+        host.voiceEnded()
+        host.queue.drain()
+      }
     }).catch((error: Error) => {
       // Back to the composer, not re-sent: a timeout may come after the gateway admitted it. Once
       // its turn started (message.start took the row), the row is the turn's and stays.

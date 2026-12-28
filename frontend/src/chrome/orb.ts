@@ -11,7 +11,7 @@ import type { TurnEntry } from '../model.js'
 import type { RunStatus } from '../session/programStatus.js'
 import type { SurfaceHost } from '../surface/host.js'
 
-export type OrbState = 'composing' | 'error' | 'idle' | 'thinking' | 'waiting' | 'working'
+export type OrbState = 'composing' | 'error' | 'idle' | 'listening' | 'thinking' | 'waiting' | 'working'
 
 /** What the orb shows for a run status, and for the newest turn's newest step while it runs. */
 export function orbState(status: RunStatus, turn: Pick<TurnEntry, 'blocks' | 'end'> | undefined): OrbState {
@@ -52,7 +52,7 @@ const FPS = 15
 /** 9.6 s of frames, then the cached cycle repeats: bounded blobs per state and appearance. */
 const CYCLE = Math.round(9.6 * FPS)
 /** The states that move; the others hold one still frame. */
-const MOVES: Readonly<Record<OrbState, boolean>> = { composing: true, error: false, idle: false, thinking: true, waiting: false, working: true }
+const MOVES: Readonly<Record<OrbState, boolean>> = { composing: true, error: false, idle: false, listening: true, thinking: true, waiting: false, working: true }
 
 /** Draws the orb and steps its animation while it is seen: no timer runs at rest, hidden or under Reduce Motion. */
 export class Orb {
@@ -161,6 +161,7 @@ export const LIBRARY_STATE: Readonly<Record<OrbState, LibraryState>> = {
   working: 'working', // particles on tilted orbits: tools running
   thinking: 'solving', // bands scramble and click back: reasoning
   composing: 'composing', // an undulating multi-band sash: writing the answer
+  listening: 'listening', // a rolling wave: the microphone is open
   waiting: 'breathing', // the still ring with a gold rim, held until the user answers
   idle: 'breathing',
   error: 'breathing' // the idle ring, drawn in the error hue so a failure never reads as rest

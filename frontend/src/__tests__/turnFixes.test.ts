@@ -198,7 +198,8 @@ function queueSetup() {
     transcript: {
       notice: (text, tone) => log.push(`${tone ?? 'info'}: ${text}`),
       steer: text => log.push(`steer ${text}`)
-    }
+    },
+    voiceEnded: () => log.push('voice ended')
   }
   const queue = new PromptQueue(host)
   const typed = (text: string): Prompt => ({ images: [], kind: 'typed', pasted: [], text })

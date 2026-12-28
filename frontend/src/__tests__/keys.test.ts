@@ -12,6 +12,7 @@ import type { Overlay } from '../overlays/overlay.js'
 import { ACTIONS, type ActionCx, onTernEvent } from '../surface/actions.js'
 import { INPUT_ID } from '../surface/host.js'
 import type { Busy } from '../turn/activity.js'
+import { DEFAULT_RECORD_KEY } from '../voice/recordKey.js'
 
 import { FakeGateway, key } from './fakes.js'
 
@@ -90,7 +91,8 @@ function pane(over: Partial<Pane> = {}) {
     quit: did('quit'),
     submitDraft: did('submit'),
     toggleSidebar: did('sidebar'),
-    transcript: { notice: text => void log.push(`notice ${text}`) }
+    transcript: { notice: text => void log.push(`notice ${text}`) },
+    voice: { cancel: () => false, key: DEFAULT_RECORD_KEY, toggle: did('record') }
   }
 
   return { cx, log, state }
@@ -119,6 +121,7 @@ const alt = (name: string) => key(name, { alt: true })
 describe('the key rules', () => {
   it('run in this order', () => {
     expect(KEY_RULES.map(rule => rule.name)).toEqual([
+      'dropRecording',
       'cancel',
       'overlay',
       'modal',
@@ -130,6 +133,7 @@ describe('the key rules', () => {
       'dequeue',
       'steer',
       'quit',
+      'recording',
       'pasteImage',
       'clipboardImage',
       'composer'

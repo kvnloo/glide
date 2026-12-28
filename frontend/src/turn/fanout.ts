@@ -14,6 +14,7 @@ import type { ToolCall } from '../model.js'
 import type { Processes } from '../processes/store.js'
 import type { Compactions } from '../transcript/compactions.js'
 import type { Transcript } from '../transcript/store.js'
+import type { Voice } from '../voice/control.js'
 
 import type { Activity } from './activity.js'
 
@@ -74,16 +75,18 @@ export interface MessageFanout {
   drain(): void
   /** Checks the finished reply's figures, and asks the agent once to resend those that would not render. */
   checkFigures(p: MessageCompletePayload): void
+  readonly voice: Pick<Voice, 'readReply'>
 }
 
 /**
  * A message.complete that ends the turn: the transcript folds it, the working line ends, its
- * figures are checked, any compaction ends, the queue drains, and the sidebar reads again, in that order.
+ * figures are checked and it is read aloud, any compaction ends, the queue drains, and the sidebar reads again, in that order.
  */
 export function afterMessageComplete(p: MessageCompletePayload, cx: MessageFanout) {
   cx.transcript.complete(p)
   cx.activity.endBusy()
   cx.checkFigures(p)
+  cx.voice.readReply(p)
   cx.activity.endCompaction()
   // A compaction Hermes aborted sends no done edge; one that committed has its summary stored now.
   cx.transcript.compactions.uncompact('running')

@@ -46,6 +46,7 @@ export type CommandHost = Pick<
   | 'theme'
   | 'toggleSidebar'
   | 'transcript'
+  | 'voice'
 > &
   AgentsSheetHost &
   BackgroundHost &
@@ -209,6 +210,11 @@ const COMMANDS: readonly LocalCommand[] = [
         host.transcript.notice('Hermes wears the skin in the skin theme: /theme skin')
       }
     }
+  },
+  {
+    // The shared gateway answers /voice in a messaging app's words: this one drives the microphone here.
+    name: 'voice',
+    run: (host, arg) => host.voice.command(arg)
   },
   {
     // The Ink TUI's `/paste`: the clipboard's image on the next prompt.

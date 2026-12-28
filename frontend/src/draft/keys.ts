@@ -9,6 +9,7 @@ import type { Completion } from '../overlays/completion.js'
 import type { Overlay } from '../overlays/overlay.js'
 import type { Transcript } from '../transcript/store.js'
 import type { PromptQueue } from '../turn/queue.js'
+import type { Voice } from '../voice/control.js'
 
 import type { Attachments } from './attachments.js'
 import type { Composer } from './composer.js'
@@ -86,6 +87,7 @@ export interface KeyCx {
   readonly queue: Pick<PromptQueue, 'count' | 'dequeue' | 'steer'>
   readonly transcript: Pick<Transcript, 'notice'>
   readonly presses: Presses
+  readonly voice: Pick<Voice, 'cancel' | 'key' | 'toggle'>
   now(): number
   /** A turn (or a send's `{!cmd}`s) runs. */
   busy(): boolean
@@ -146,6 +148,9 @@ function ctrlC(cx: KeyCx) {
   cx.presses.exit = now
   cx.transcript.notice('Press Ctrl+C again to exit.')
 }
+
+/** Ctrl+C or Esc with no sheet open drops a recording, and nothing else: the draft and the turn stay. */
+const dropRecording: KeyRule = (key, cx, top) => !top && (matches(key, KEYS.cancel) || matches(key, KEYS.clearOrStop)) && cx.voice.cancel()
 
 /** Ctrl+C: the sheet on top answers first (a prompt's safe answer: deny, skip, cancel; a picker closes). */
 const cancel: KeyRule = (key, cx, top) => {
@@ -256,6 +261,17 @@ const quit: KeyRule = (key, cx) => {
   return true
 }
 
+/** Hermes' record key (Ctrl+B unless configured): starts a recording, or ends it. */
+const recording: KeyRule = (key, cx) => {
+  if (!matches(key, cx.voice.key)) {
+    return false
+  }
+
+  cx.voice.toggle()
+
+  return true
+}
+
 /** An image: a paste with no text (what a terminal sends for a clipboard image), or a pasted or dropped image path. */
 const pasteImage: KeyRule = (key, cx) => key.name === 'paste' && cx.attachments.paste(key.text ?? '')
 
@@ -281,6 +297,7 @@ const composer: KeyRule = (key, cx) => {
 
 /** The chain, in the order the rules run. */
 export const KEY_RULES: readonly KeyRule[] = [
+  dropRecording,
   cancel,
   overlay,
   modal,
@@ -292,6 +309,7 @@ export const KEY_RULES: readonly KeyRule[] = [
   dequeue,
   steer,
   quit,
+  recording,
   pasteImage,
   clipboardImage,
   composer

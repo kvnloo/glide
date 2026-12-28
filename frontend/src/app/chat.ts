@@ -44,6 +44,7 @@ import { IMAGE_ONLY_PROMPT } from '../turn/prompt.js'
 import { STYLES } from '../view/styles.js'
 import { noticeSink, onCardFault } from '../view/tools/faults.js'
 import { busyLabel, preparingLabel } from '../view/workLogModel.js'
+import type { Voice } from '../voice/control.js'
 
 import { AppActions } from './actions.js'
 import { drawFrame, type FrameCx } from './frame.js'
@@ -64,6 +65,7 @@ export class App implements ChatPorts {
   readonly sidebar: Sidebar
   readonly automation: Automation
   readonly prs: LinkedPrs
+  readonly voice: Voice
   readonly overlays: Overlay[]
   /** Every store, the ports' among them: entry.ts and the tests reach the rest here, a module through its ports. */
   readonly stores: ChatStores
@@ -95,6 +97,7 @@ export class App implements ChatPorts {
     this.sidebar = s.sidebar
     this.automation = s.automation
     this.prs = s.prs
+    this.voice = s.voice
     this.overlays = s.overlays
     this.#act = new AppActions({ ...s, chat: this, gw, launch, surface: () => this.#surface, tern })
   }
@@ -174,6 +177,7 @@ export class App implements ChatPorts {
     }).then(() => this.#end())
 
     const code = await this.#done.promise
+    this.voice.leave()
     // Bounded, as Ink's deferExitForClose: a dead socket must not hold the terminal. The plugin hears
     // that this pane stops showing the session (bounded too; a dead pane counts for nothing anyway).
     await Promise.all([
@@ -219,7 +223,7 @@ export class App implements ChatPorts {
       waiting: s.sheets.waiting(),
       working: Boolean(s.activity.busy || s.activity.compacting)
     })
-    this.#orb?.update(orbState(status, last), fastTier(this.session.info) === 'ultrafast')
+    this.#orb?.update(this.voice.phase === 'listening' ? 'listening' : orbState(status, last), fastTier(this.session.info) === 'ultrafast')
   }
 
   open(overlay: Overlay) {

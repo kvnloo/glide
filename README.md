@@ -92,7 +92,7 @@ A turn shows what the agent does while it works: its reasoning, short notes, and
 
 ### The orb
 
-The dot figure at the start of the composer shows what the agent is doing: resting, thinking, using tools, writing, waiting for your answer (a gold ring) or failed (a red ring). On the ultrafast tier it moves twice as fast. It is still when nothing runs, and under Reduce Motion.
+The dot figure at the start of the composer shows what the agent is doing: resting, listening to you, thinking, using tools, writing, waiting for your answer (a gold ring) or failed (a red ring). On the ultrafast tier it moves twice as fast. It is still when nothing runs, and under Reduce Motion.
 
 ### Keys and commands
 
@@ -105,6 +105,7 @@ The dot figure at the start of the composer shows what the agent is doing: resti
 | <kbd>Shift</kbd>+<kbd>Tab</kbd> | Reasoning effort |
 | <kbd>Alt</kbd>+<kbd>S</kbd> · <kbd>Alt</kbd>+<kbd>P</kbd> · <kbd>Alt</kbd>+<kbd>J</kbd> · <kbd>Alt</kbd>+<kbd>A</kbd> | Sidebar · pull requests · background processes · subagents |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste an image |
+| <kbd>Ctrl</kbd>+<kbd>B</kbd> | Start talking · stop and send (after `/voice on`) |
 
 After a turn, an empty composer can show the gateway's suggested next prompt in dim text. **Tab** or **→** accepts it for editing, **Esc** dismisses it, and **Enter** never sends a suggestion you haven't accepted. Typing hides it; clearing the draft reveals it again. Requires a gateway that emits `prompt.suggestion` with `display.prompt_suggestions` enabled. Tern makes no prediction requests of its own.
 
@@ -116,11 +117,20 @@ With more than two prompts queued, the next prompt stays visible. Click **more q
 | `/sessions` | Search and resume a session from this project, or from any folder. <kbd>→</kbd> browses the selected conversation; <kbd>Alt</kbd>+<kbd>C</kbd> copies its id |
 | `/rewind` | Your earlier prompts as a timeline: <kbd>Enter</kbd> goes back to one and puts it in the composer, <kbd>B</kbd> branches from it instead |
 | `/undo [N]` | Remove the last prompt and its reply, or the last N |
+| `/voice [on\|off\|tts\|status]` | Talk instead of typing, and have replies read aloud |
 | `/ps` | Background processes and cron jobs |
 | `/agents` | Subagents |
 | `/changes` | The working tree's diff |
 | `/prs [N]` | Pull requests, or PR #N |
 | `/theme` | Paint the chat in Tern's colors, Nous colors or the Hermes skin |
+
+### Voice
+
+`/voice on`, then <kbd>Ctrl</kbd>+<kbd>B</kbd> to talk. Your words appear in the composer after whatever you typed. Press the key again, or just stop talking, and Glide sends both as one prompt; while a turn runs it goes where a typed prompt would. <kbd>Esc</kbd> drops the recording and leaves your draft as it was. Say "stop" on its own to turn voice off.
+
+`/voice tts` reads finished replies aloud, and starting to talk cuts them short. `/voice status` shows what is set up and what is missing.
+
+This is Hermes' own voice, so the microphone, speech-to-text and speech settings are the ones you gave Hermes. Its `voice` settings `record_key`, `auto_tts` and `submit_mode` (`draft` leaves the words in the composer) apply here too.
 
 ### Figures
 

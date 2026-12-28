@@ -27,7 +27,7 @@ export interface SessionHostCx {
   readonly life: Pick<SessionLifecycle, 'reload' | 'resume'>
   readonly transcript: Pick<Transcript, 'notice' | 'panel' | 'steer'> & { readonly compactions: Pick<Compactions, 'compacted' | 'compacting' | 'uncompact'> }
   changed(): void
-  /** Puts `text` in the composer, before any draft there. */
+  /** Puts `text` in the composer, before any draft there. Its `{!cmd}`s and leading `!` never run: they are words, as in a paste. */
   draft(text: string): void
   /** A compaction started (`manual`: /compress's) or ended. */
   setCompacting(on: boolean, opts: { manual: boolean }): void

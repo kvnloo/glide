@@ -18,6 +18,7 @@ import { processHandlers } from '../gateway/handlers/processes.js'
 import { promptHandlers } from '../gateway/handlers/prompts.js'
 import { sessionHandlers } from '../gateway/handlers/session.js'
 import { turnHandlers } from '../gateway/handlers/turn.js'
+import { voiceHandlers } from '../gateway/handlers/voice.js'
 import type { ToolCall } from '../model.js'
 import { afterMessageComplete, afterToolComplete, type MessageFanout, type ToolFanout } from '../turn/fanout.js'
 import { record } from '../wire/json.js'
@@ -232,7 +233,7 @@ describe('what each event does to the pane', () => {
 
 describe('the handler tables', () => {
   it('name each event type once, and none of the ignored ones', () => {
-    const tables = [agentHandlers, chromeHandlers, connectionHandlers, processHandlers, promptHandlers, sessionHandlers, turnHandlers]
+    const tables = [agentHandlers, chromeHandlers, connectionHandlers, processHandlers, promptHandlers, sessionHandlers, turnHandlers, voiceHandlers]
     const names = tables.flatMap(table => Object.keys(table))
     const ignored: readonly string[] = IGNORED
 
@@ -294,11 +295,12 @@ describe('afterMessageComplete', () => {
       drain: note('drain'),
       sidebar: { poke: note('sidebar.poke') },
       summarize: note('summarize'),
-      transcript: { compactions: { uncompact: which => void log.push(`uncompact ${String(which)}`) }, complete: note('complete') }
+      transcript: { compactions: { uncompact: which => void log.push(`uncompact ${String(which)}`) }, complete: note('complete') },
+      voice: { readReply: note('readReply') }
     }
 
     afterMessageComplete({}, cx)
 
-    expect(log).toEqual(['complete', 'endBusy', 'checkFigures', 'endCompaction', 'uncompact running', 'summarize', 'drain', 'sidebar.poke'])
+    expect(log).toEqual(['complete', 'endBusy', 'checkFigures', 'readReply', 'endCompaction', 'uncompact running', 'summarize', 'drain', 'sidebar.poke'])
   })
 })

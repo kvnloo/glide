@@ -18,6 +18,7 @@ import { processHandlers, type ProcessesCx } from './handlers/processes.js'
 import { promptHandlers, type PromptsCx } from './handlers/prompts.js'
 import { sessionHandlers, type SessionCx } from './handlers/session.js'
 import { turnHandlers, type TurnCx } from './handlers/turn.js'
+import { voiceHandlers, type VoiceCx } from './handlers/voice.js'
 
 /** An event type the gateway contract declares. */
 export type EventName = AnyGatewayEventName
@@ -32,7 +33,7 @@ export type Outcome = 'quiet' | 'render'
 export type Handlers<Cx> = { [K in EventName]?: (ev: EventOf<K>, cx: Cx) => Outcome }
 
 /** Everything the handlers reach of the app. */
-export type EventCx = AgentsCx & ChromeCx & ConnectionsCx & ProcessesCx & PromptsCx & SessionCx & TurnCx & { readonly panels: Pick<Panels, 'receive'> }
+export type EventCx = AgentsCx & ChromeCx & ConnectionsCx & ProcessesCx & PromptsCx & SessionCx & TurnCx & VoiceCx & { readonly panels: Pick<Panels, 'receive'> }
 
 /** Every handler, by event type; the feature tables name disjoint types (dispatch.test.ts checks). */
 export const HANDLERS = {
@@ -42,7 +43,8 @@ export const HANDLERS = {
   ...processHandlers,
   ...promptHandlers,
   ...connectionHandlers,
-  ...chromeHandlers
+  ...chromeHandlers,
+  ...voiceHandlers
 } satisfies Handlers<EventCx>
 
 /** The event types a handler takes. */

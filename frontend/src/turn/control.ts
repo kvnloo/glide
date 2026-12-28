@@ -4,6 +4,7 @@
 
 import { errorText } from '../core/errors.js'
 import { withGeneration } from '../hermes/mutate.js'
+import { endedVoice } from '../voice/control.js'
 import { type Requester, rpc } from '../wire/rpc.js'
 
 /** Interrupts session `sid`'s active turn, fenced by its execution generation. */
@@ -11,8 +12,8 @@ export async function interruptTurn(gw: Requester, sid: string) {
   await withGeneration(gw, sid, execution_generation => rpc(gw, 'session.interrupt', { session_id: sid, execution_generation }))
 }
 
-/** Why a steer did not land; the text is for the user. */
-export type SteerOutcome = { ok: true } | { ok: false; error?: string }
+/** Why a steer did not land; the text is for the user. `voiceEnded`: it was a stop phrase, which ended voice instead. */
+export type SteerOutcome = { ok: true; voiceEnded?: true } | { ok: false; error?: string }
 
 /** Injects `text` into session `sid`'s running turn. `ok` means the agent takes it after its current step. */
 export async function steerTurn(gw: Requester, sid: string, text: string): Promise<SteerOutcome> {
@@ -20,6 +21,10 @@ export async function steerTurn(gw: Requester, sid: string, text: string): Promi
     const r = await withGeneration(gw, sid, execution_generation =>
       rpc(gw, 'session.steer', { session_id: sid, execution_generation, text })
     )
+
+    if (endedVoice(r)) {
+      return { ok: true, voiceEnded: true }
+    }
 
     return r && 'status' in r && r.status === 'queued' ? { ok: true } : { ok: false }
   } catch (e) {
@@ -38,6 +43,10 @@ export async function redirectTurn(gw: Requester, sid: string, text: string): Pr
     const r = await withGeneration(gw, sid, execution_generation =>
       rpc(gw, 'session.redirect', { session_id: sid, execution_generation, text })
     )
+
+    if (endedVoice(r)) {
+      return { ok: true, voiceEnded: true }
+    }
 
     return r && 'status' in r && (r.status === 'redirected' || r.status === 'queued') ? { ok: true } : { ok: false }
   } catch (e) {

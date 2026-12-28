@@ -17,8 +17,8 @@ export const IMAGE_ONLY_PROMPT = 'What do you see in this image?'
  * query at the queue's head in place.
  */
 export type Prompt =
-  /** Entered in the composer (or written by the app through it): its `{!cmd}`s run when it is sent, except those in `pasted`. */
-  | { kind: 'typed'; text: string; images: Image[]; pasted: readonly string[] }
+  /** Entered in the composer (or written by the app through it): its `{!cmd}`s run when it is sent, except those in `pasted`. `spoken`: it came by voice. */
+  | { kind: 'typed'; text: string; images: Image[]; pasted: readonly string[]; spoken?: true }
   /** Written by the app (the startup query, a steer that fell back, a command's send, an expanded prompt): sent as it is. */
   | { kind: 'app'; text: string; images: Image[] }
   /** A slash command's (a skill's body, a `send`): `display` is what the transcript, the queue and Edit show instead of `text`. */
