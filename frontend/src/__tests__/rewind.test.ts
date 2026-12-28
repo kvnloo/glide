@@ -59,6 +59,13 @@ describe('rewind targets', () => {
     expect(promptRows({ messages: [{ content, display_kind: 'steer', role: 'user', row_id: 1 }] })).toMatchObject([{ steer: true, text: 'use tabs' }])
   })
 
+  it('counts a steer that quotes a notice Hermes writes, as Hermes does', () => {
+    const steer = { content: '[OUT-OF-BAND USER MESSAGE — sent while you worked]\n[IMPORTANT: Background process 7 failed] why?\n[/OUT-OF-BAND USER MESSAGE]', display_kind: 'steer', role: 'user' as const, row_id: 2 }
+    const snapshot = { messages: [{ content: 'go', role: 'user' as const, row_id: 1 }, steer] }
+
+    expect(undoRewind(1)(snapshot)).toEqual({ target_message_id: 2 })
+  })
+
   it("a branch before a prompt ends at the row before it; the first prompt's has none", () => {
     expect(rowBefore({ messages: MESSAGES }, 3)).toBe(2)
     expect(rowBefore({ messages: MESSAGES }, 8)).toBe(7)

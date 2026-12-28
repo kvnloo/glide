@@ -35,7 +35,7 @@ function isWritten(text: string): boolean {
 
 /** A human-authored user turn: no display-only kind but a typed /steer, a store id, and not a row Hermes wrote as the user. */
 function isUserTurn(row: TranscriptMessage): row is UserTurn {
-  return row.role === 'user' && (!row.display_kind || row.display_kind === 'steer') && Number.isSafeInteger(row.row_id) && !isWritten(promptText(row.content).text)
+  return row.role === 'user' && (!row.display_kind || row.display_kind === 'steer') && Number.isSafeInteger(row.row_id) && !isWritten(partsOf(row.content).text)
 }
 
 /** The live rows: the stored ones win over a display projection, and one a compression archived is no target. */
@@ -86,12 +86,8 @@ const newest = (ids: readonly number[]): number | null => ids.reduce<number | nu
 /** A text part as a content list carries it: its type and its text, and nothing else. */
 const textPart = z.strictObject({ type: z.enum(['input_text', 'output_text', 'text']), text: z.string() })
 
-/**
- * A prompt's text parts, joined ('' when it has none), and whether it carried anything else (an
- * image, a file, a shape this does not know): those do not come back as text. A steer's text is the
- * user's words, without the marker Hermes stores around them.
- */
-export function promptText(content: unknown): { text: string; media: boolean } {
+/** A stored row's text parts, joined, and whether it carried anything else (an image, a file, a shape this does not know). */
+function partsOf(content: unknown): { text: string; media: boolean } {
   const parts: readonly unknown[] = typeof content === 'string' ? [content] : Array.isArray(content) ? content : [null]
   let text = ''
   let media = false
@@ -105,6 +101,13 @@ export function promptText(content: unknown): { text: string; media: boolean } {
       text += textOf
     }
   }
+
+  return { media, text }
+}
+
+/** A prompt as the user wrote it: a steer without the marker Hermes stores around it; '' for no text. `media`: parts that do not come back as text. */
+export function promptText(content: unknown): { text: string; media: boolean } {
+  const { media, text } = partsOf(content)
 
   return { media, text: text.trim() ? (steerText(text) ?? text) : '' }
 }

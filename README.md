@@ -225,6 +225,7 @@ ctx.emit_to_session(session_id, "glide.panel", {"id": "fix-header"})  # no title
 - `call` runs the sending plugin's own `ctx.register_rpc` method, with `params` and the `session_id`. A panel cannot call another plugin.
 - `url` opens a page beside the chat. `say` puts words in the composer and sends nothing.
 - At most three panels show; a fourth takes the oldest one's place. When the user closes a panel, updates do not bring it back until the plugin takes it away and sends it again.
+- After a lost connection a panel stays as it was: send it again if it changed meanwhile.
 - `emit_to_session` answers `False` when nobody has the session open. A Hermes client that is not Glide ignores the event.
 
 ## Security and privacy

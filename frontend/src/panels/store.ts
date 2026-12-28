@@ -1,6 +1,6 @@
 // The live panels the shown session's plugins put above the composer (panel.ts), and what their
 // buttons do. They live only here: another session shows none of them, and a reconnect to the same
-// one keeps them (the gateway replays what the pane missed).
+// one keeps them as they were (Hermes does not resend an update the pane missed).
 
 import type { LiveSessionId } from '../core/ids.js'
 import { errorText } from '../core/errors.js'
