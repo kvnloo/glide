@@ -18,6 +18,15 @@ export function openUrl(url: string) {
   execFile(process.platform === 'darwin' ? 'open' : 'xdg-open', [url], () => {})
 }
 
+/** Opens page `url` in Tern's browser beside pane `pane`; without one, in the default browser. */
+export function openBeside(url: string, pane: string) {
+  if (!pane) {
+    return openUrl(url)
+  }
+
+  run('tern', ['browser', JSON.stringify({ how: 'beside', op: 'open', owner: Number(pane), url })], { timeout: 10_000 }).catch(() => openUrl(url))
+}
+
 /** Whether Tern on this host has the `prs` plugin loaded. */
 export async function prsPluginReady(): Promise<boolean> {
   try {

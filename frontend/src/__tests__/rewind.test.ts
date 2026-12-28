@@ -30,6 +30,35 @@ describe('rewind targets', () => {
     expect(undoRewind(2)({ messages: [] })).toBeNull()
   })
 
+  it('counts a prompt that quotes a compaction marker, and not the rows a compaction or Hermes wrote', () => {
+    const messages = [
+      { content: 'why does it say [CONTEXT COMPACTION — REFERENCE ONLY] here?', role: 'user', row_id: 1 },
+      { content: '[CONTEXT COMPACTION — REFERENCE ONLY] is that a bug?', role: 'user', row_id: 2 },
+      { content: '[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted into the summary below. This is…', role: 'user', row_id: 3 },
+      { content: 'kept\n[END OF PRIOR CONTEXT — COMPACTION SUMMARY BELOW]\n[CONTEXT SUMMARY]: work', role: 'user', row_id: 4 },
+      { content: '[IMPORTANT: Background process p1 completed normally (exit code 0)]', role: 'user', row_id: 5 }
+    ]
+
+    expect(userTurns({ messages }).map(t => t.row_id)).toEqual([1, 2])
+  })
+
+  it('offers no prompt a compression archived, and branches before none of them', () => {
+    const messages = [
+      { archived: true, content: 'old', role: 'user', row_id: 20 },
+      { archived: true, content: 'old reply', role: 'assistant', row_id: 21 },
+      { content: 'new', role: 'user', row_id: 22 }
+    ]
+
+    expect(promptRows({ messages }).map(p => p.text)).toEqual(['new'])
+    expect(rowBefore({ messages }, 22)).toBeNull()
+  })
+
+  it("shows a steer as the user's words, without the marker around them", () => {
+    const content = '[OUT-OF-BAND USER MESSAGE — sent while you worked]\nuse tabs\n[/OUT-OF-BAND USER MESSAGE]'
+
+    expect(promptRows({ messages: [{ content, display_kind: 'steer', role: 'user', row_id: 1 }] })).toMatchObject([{ steer: true, text: 'use tabs' }])
+  })
+
   it("a branch before a prompt ends at the row before it; the first prompt's has none", () => {
     expect(rowBefore({ messages: MESSAGES }, 3)).toBe(2)
     expect(rowBefore({ messages: MESSAGES }, 8)).toBe(7)
@@ -173,6 +202,24 @@ describe('the rewind sheet', () => {
 
     expect(gw.sent('session.mutate')).toEqual([])
     expect(session.notice).toHaveBeenCalledWith('That prompt is no longer in this session: nothing was rewound.', 'warning')
+  })
+
+  it('rewinds nothing when the chat grew since the sheet read it, and shows the chat as it is now', async () => {
+    let reads = 0
+    const grown = [...MESSAGES, { content: 'from another pane', role: 'user', row_id: 10 }]
+    const { gw, host, opened, session } = await sheet({ 'session.resume': () => snapshot(reads++ ? grown : MESSAGES) })
+    host.control.mockImplementation(() => session)
+    const first = must(opened[0])
+
+    first.onKey(key('enter'))
+    first.onKey(key('enter'))
+    await settle()
+
+    expect(gw.sent('session.mutate')).toEqual([])
+    expect(session.draft).not.toHaveBeenCalled()
+    const p = must(picker(opened[0]).p)
+    expect(p['order']).toEqual(['1', '3', '8', '10'])
+    expect(JSON.stringify(p['message'])).toContain('grew while Rewind was open')
   })
 
   it('B branches before the prompt, moves to the branch, and drafts the prompt there', async () => {

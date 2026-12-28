@@ -278,6 +278,63 @@ export const STYLES = css`
     mask-image: linear-gradient(to bottom, var(--t1) calc(100% - 18px), transparent);
   }
 
+  /* A plugin's live panel (view/panels.tsx): the todo panel's box, with its own close and buttons. */
+  [data-role='hermes.panel'] {
+    width: min(736px, calc(100% - 24px));
+    margin: 0 auto 8px !important;
+    border-radius: 12px;
+    background:
+      linear-gradient(light-dark(var(--pop-bg), var(--raise)), light-dark(var(--pop-bg), var(--raise))),
+      var(--panel);
+    backdrop-filter: blur(18px) saturate(130%);
+    box-shadow: 0 0 0 1px var(--l2);
+    overflow: hidden;
+    font: 400 13px/20px var(--sans) !important;
+  }
+
+  [data-role='hermes.panel.head'] {
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 8px 14px !important;
+  }
+
+  [data-role='hermes.panel.title'] {
+    min-width: 0;
+    font: 600 12px/18px var(--sans) !important;
+    color: var(--t1);
+  }
+
+  [data-role='hermes.panel.count'] {
+    flex: none;
+    font: 400 12px/18px var(--sans) !important;
+    font-variant-numeric: tabular-nums;
+  }
+
+  [data-role='hermes.panel.close'] {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    color: var(--t3);
+    cursor: pointer;
+  }
+
+  [data-role='hermes.panel.close']:hover {
+    background: var(--l2);
+    color: var(--t1);
+  }
+
+  [data-role='hermes.panel.body'] {
+    max-height: min(320px, 40vh);
+    gap: 6px;
+    overflow: hidden auto;
+    padding: 0 14px 12px !important;
+  }
+
+  [data-role='hermes.panel.foot'] {
+    padding: 0 10px 10px !important;
+  }
+
   /* A checklist item (the panel's and the Todo card's): a wrapped item keeps its mark on its first
      line, and a done one recedes, its check plain and its strike faint. */
   .sf-checklist.full .sf-ck-item {
@@ -927,6 +984,7 @@ export const STYLES = css`
     }
 
     [data-role='hermes.todos'],
+    [data-role='hermes.panel'],
     [data-role='hermes.automation'],
     [data-role='hermes.reconnect'] {
       width: calc(100% - 8px) !important;

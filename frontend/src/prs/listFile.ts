@@ -1,4 +1,4 @@
-// The pane's list file, `panes/<pane>.prs.json` under the plugin's data folder: the PRs the pane's
+// The pane's list file, `plugin-data/hermes-tern/panes/<pane>.prs.json`: the PRs the pane's
 // conversation linked, in the format the Tern plugin `prs` reads (github.com/alt-glitch/tern-plugins,
 // `prs/README.md` § List files). The plugin re-reads it every few seconds, so its "This session" tab
 // follows the links and a PR's Guide tab its review guide; a new `selected` or `opened_at` opens that
@@ -7,7 +7,7 @@
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { dataDir } from '../config/dataDir.js'
+import { prListDir } from '../config/dataDir.js'
 
 import type { Guides, Linked, PrRef } from './links.js'
 
@@ -40,7 +40,7 @@ export interface PrList {
   guides?: Guides
 }
 
-export const prListFile = (pane: string, dir = dataDir()) => join(dir, 'panes', `${pane}.prs.json`)
+export const prListFile = (pane: string, dir = prListDir()) => join(dir, 'panes', `${pane}.prs.json`)
 
 /** The list file's contents for `linked`, with `pick` as the PR to open. */
 export function prList(sessionId: string, cwd: string, linked: Linked, pick?: PrPick, now = Date.now(), openVia?: 'effect'): PrList {
@@ -58,7 +58,7 @@ export function prList(sessionId: string, cwd: string, linked: Linked, pick?: Pr
 }
 
 /** Writes pane `pane`'s list file whole (a reader never sees half of it); its path, '' outside a Tern pane or on failure. */
-export function writePrList(pane: string, list: PrList, dir = dataDir()): string {
+export function writePrList(pane: string, list: PrList, dir = prListDir()): string {
   if (!pane) {
     return ''
   }
@@ -77,7 +77,7 @@ export function writePrList(pane: string, list: PrList, dir = dataDir()): string
 }
 
 /** The user quit: the pane is a shell again and has no session's list. */
-export function forgetPrList(pane: string, dir = dataDir()) {
+export function forgetPrList(pane: string, dir = prListDir()) {
   if (pane) {
     rmSync(prListFile(pane, dir), { force: true })
   }

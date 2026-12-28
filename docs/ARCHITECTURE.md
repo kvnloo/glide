@@ -61,4 +61,5 @@ flowchart LR
 | Plugin RPC `plugin.glide.*` | `backend/gateway/*` `ctx.register_rpc` | the frontend's gateway client | `viewer.set`, `viewer.clear`, `viewer.shown`, `pull_requests.linked`, `figures.check`, `charts.author`. |
 | Plugin events | `ctx.emit_to_session` | the frontend | `pull_requests.changed`, `figures.checked`, `charts.authored`. |
 | Pane files | the frontend | `backend/launch/panes.py` | `plugin-data/glide/panes/<TERN_PANE>.json`: the conversation a pane shows. |
-| PR list files | the frontend | Tern's `prs` plugin | `panes/<pane>.prs.json`, in the format of `prs/README.md` in alt-glitch/tern-plugins. |
+| Live panels | any plugin's `ctx.emit_to_session(…, "glide.panel", …)` | `frontend/src/panels/` | The event `plugin.<id>.glide.panel`, read leniently by `panel.ts`; its buttons call only `plugin.<id>.*`. The README describes the payload. |
+| PR list files | the frontend | Tern's `prs` plugin | `plugin-data/hermes-tern/panes/<pane>.prs.json` (the path `prs` reads), in the format of `prs/README.md` in alt-glitch/tern-plugins. |

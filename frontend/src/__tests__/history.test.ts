@@ -33,6 +33,19 @@ const toolsOf = (turn: TurnEntry) => turn.blocks.flatMap((b: Block) => (b.kind =
 
 const NOTICE = 'Your request was not processed. Send it again if you still want me to carry it out.'
 
+describe("a plugin's card", () => {
+  it('reads as the line the plugin wrote, never as a prompt of the text stored for the model', () => {
+    const t = load([
+      { role: 'user', text: 'go', timestamp: 1 },
+      { role: 'assistant', text: 'done', timestamp: 2 },
+      { display_kind: 'plugin_card', display_metadata: { display_text: 'Shared as **a page**' }, role: 'user', text: '[demo posted a card share-1]', timestamp: 3 }
+    ])
+
+    expect(t.entries.at(-1)).toMatchObject({ kind: 'notice', text: 'Shared as **a page**' })
+    expect(t.entries.filter(e => e.kind === 'user')).toHaveLength(1)
+  })
+})
+
 describe('resumed failed and interrupted turns', () => {
   it('rebuilds the error card from the failed_turn boundary, not an answer', () => {
     const t = load([

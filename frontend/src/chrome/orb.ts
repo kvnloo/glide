@@ -67,6 +67,8 @@ export class Orb {
   #reduce: boolean
   #visible = true
   #timer: NodeJS.Timeout | undefined
+  /** The image the last render drew, and the look it was drawn for. */
+  #drawn: { look: string; props: ImageProps } | undefined
 
   constructor(tern: Pick<Session, 'blob' | 'caps'>, surface: Pick<SurfaceHost, 'blocked' | 'closed' | 'set'>) {
     this.#tern = tern
@@ -102,9 +104,18 @@ export class Orb {
     this.#sync()
   }
 
-  /** The image node's props for the frame shown now. */
+  /**
+   * The image node's props. They change with the state and the appearance only: the steps between go
+   * to Tern on their own, so a render in between sends no image again, and a hidden orb sends none.
+   */
   props(): ImageProps {
-    return { alt: `Hermes: ${this.#state}`, blob: this.#blob(), h: SIZE, w: SIZE }
+    const look = `${this.#dark}:${this.#state}`
+
+    if (!this.#drawn || (this.#visible && this.#drawn.look !== look)) {
+      this.#drawn = { look, props: { alt: `Hermes: ${this.#state}`, blob: this.#blob(), h: SIZE, w: SIZE } }
+    }
+
+    return this.#drawn.props
   }
 
   dispose() {

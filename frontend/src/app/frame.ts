@@ -14,6 +14,7 @@ import { COMPOSER_ID, INPUT_ID, type SurfaceHost } from '../surface/host.js'
 import type { Transcript } from '../transcript/store.js'
 import { type DockActions, dockNodes } from '../view/dock.js'
 import { type DockSources, dockModel, isModal, shownPills } from '../view/dockModel.js'
+import { panelNodes, type PanelsView } from '../view/panels.js'
 import { entryNode, type TranscriptContext } from '../view/transcript.js'
 import type { WelcomeContext } from '../view/welcome.js'
 
@@ -25,6 +26,8 @@ export interface FrameCx extends DockSources {
   readonly overlays: readonly Pick<Overlay, 'focus' | 'key' | 'modal' | 'node'>[]
   readonly transcript: Pick<Transcript, 'currentTodos' | 'entries'>
   readonly sidebar: Pick<Sidebar, 'node'>
+  /** The live panels above the working line. */
+  readonly panels: PanelsView
   /** Tern has the aside feature: the session sidebar docks at the right edge. */
   aside(): boolean
   /** The agent's orb as it stands, where Tern draws images (chrome/orb.ts). */
@@ -153,7 +156,7 @@ export function drawFrame(cx: FrameCx, now = Date.now()) {
   }
 
   cx.surface.render({
-    dock: dockNodes({ ...dock, orb: cx.orb?.() }, cx.actions),
+    dock: [...panelNodes(cx.panels), ...dockNodes({ ...dock, orb: cx.orb?.() }, cx.actions)],
     layer: [
       ...(cx.aside() ? [cx.sidebar.node('layer.sidebar')].filter(n => n !== null) : []),
       ...cx.overlays.map(o => o.node(`layer.${o.key}`)),

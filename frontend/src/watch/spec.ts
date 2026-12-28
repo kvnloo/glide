@@ -68,7 +68,7 @@ function hermesSplit(env: NodeJS.ProcessEnv, vars: readonly string[], args: read
  * this isn't a Tern pane Tern's CLI can reach (over ssh, say): the caller falls back.
  */
 export async function openSidebar(spec: WatchSpec, cwd: string, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
-  const split = hermesSplit(env, [`${WATCH_ENV}=${JSON.stringify(spec)}`], ['tern'])
+  const split = hermesSplit(env, [`${WATCH_ENV}=${JSON.stringify(spec)}`], ['glide'])
 
   if (!split) {
     return false

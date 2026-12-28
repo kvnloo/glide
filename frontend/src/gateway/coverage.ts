@@ -28,7 +28,6 @@ export const IGNORED = [
   'pet.generate.progress',
   'pet.hatch.progress',
   'platforms.changed',
-  'plugin.card',
   'preview.close',
   'preview.open',
   'preview.restart.complete',

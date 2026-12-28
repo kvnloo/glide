@@ -22,7 +22,7 @@ import type { Disposables } from '../core/disposables.js'
 import { errorText } from '../core/errors.js'
 import { Flash } from '../core/flash.js'
 import type { Attachments } from '../draft/attachments.js'
-import type { Composer } from '../draft/composer.js'
+import { type Composer, pastedCommand } from '../draft/composer.js'
 import type { KeyCx, Presses } from '../draft/keys.js'
 import { FigureAsk, gatewayFigureCheck } from '../figures.js'
 import { allCompactions, latestCompactions } from '../hermes/compactions.js'
@@ -208,7 +208,8 @@ export class AppActions {
     this.host = {
       activity: cx.activity,
       changed,
-      draft: text => composer.set(composer.text ? `${text}\n${composer.text}` : text, { pasted: composer.pasted }),
+      // A stored prompt's `{!cmd}`s already ran when it was sent: any left in it are words, as in a paste.
+      draft: text => composer.set(composer.text ? `${text}\n${composer.text}` : text, { pasted: pastedCommand(text) ? [...composer.pasted, text] : composer.pasted }),
       gw,
       life,
       queue,

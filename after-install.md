@@ -1,5 +1,7 @@
 ## Glide is installed
 
+Do not enable it together with hermes-tern in one profile: both register the same tools.
+
 Open a Tern pane and run:
 
 ```sh

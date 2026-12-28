@@ -85,6 +85,19 @@ export const chromeHandlers = {
     return 'render'
   },
 
+  // A line a plugin left in the conversation (`ctx.post_card`); a reload shows it from its stored row.
+  'plugin.card': (ev, cx) => {
+    const text = String(ev.payload?.text ?? '').trim()
+
+    if (!text) {
+      return 'quiet'
+    }
+
+    cx.transcript.notice(text)
+
+    return 'render'
+  },
+
   notice: (ev, cx) => {
     cx.transcript.notice(ev.payload?.message ?? '')
 

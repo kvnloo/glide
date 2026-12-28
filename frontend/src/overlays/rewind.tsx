@@ -16,7 +16,7 @@ import { affirmative, negative } from '../core/keys.js'
 import { storedSessionId } from '../core/ids.js'
 import { plural } from '../core/text.js'
 import { mutateSession } from '../hermes/mutate.js'
-import { promptRows, type PromptRow, promptText, rowBefore, userTurn } from '../hermes/rewind.js'
+import { lastRow, promptRows, type PromptRow, promptText, rowBefore, userTurn } from '../hermes/rewind.js'
 import { oneLine } from '../view/describe.js'
 import { facts } from '../view/ui/facts.js'
 import { rpc } from '../wire/rpc.js'
@@ -49,12 +49,26 @@ function comeback(result: Record<string, unknown>, picked: PromptRow): { text: s
   return typeof target === 'object' && target !== null && 'content' in target ? promptText(target.content) : picked
 }
 
-/** Rewinds session `session` to before `p`; its text goes back in the composer. */
-async function rewindTo(session: SessionHost, sid: string, p: PromptRow) {
-  const result = await mutateSession(session.gw, sid, 'rewind', snap => (userTurn(snap, p.row) ? { target_message_id: p.row } : null))
+/**
+ * Rewinds session `session` to before `p`; its text goes back in the composer. `last`: the newest row
+ * when the sheet read the session. Another pane may have added more since, which the user has not
+ * seen go: then nothing is rewound, and the sheet opens again on what is there now.
+ */
+async function rewindTo(host: RewindHost, session: SessionHost, sid: string, p: PromptRow, last: number | null) {
+  const seen = { grew: false }
+  const result = await mutateSession(session.gw, sid, 'rewind', snap => {
+    const there = userTurn(snap, p.row)
+    seen.grew = Boolean(there) && lastRow(snap) !== last
+
+    return there && !seen.grew ? { target_message_id: p.row } : null
+  })
 
   if (session.stale()) {
     return
+  }
+
+  if (seen.grew) {
+    return openRewind(host, 'This chat grew while Rewind was open, so nothing was rewound. This is how it stands now.')
   }
 
   if (!result) {
@@ -118,8 +132,8 @@ async function branchAt(host: RewindHost, session: SessionHost, sid: string, p: 
   )
 }
 
-/** Opens the rewind sheet on the shown session. */
-export function openRewind(host: RewindHost) {
+/** Opens the rewind sheet on the shown session; `why` says why it opened again. */
+export function openRewind(host: RewindHost, why?: string) {
   // Bound to the session shown now: stale() once the view leaves it.
   const session = host.control()
   const sid = session.sid
@@ -136,6 +150,7 @@ export function openRewind(host: RewindHost) {
   let failure = ''
   /** Oldest first. */
   let prompts: PromptRow[] = []
+  let last: number | null = null
   let selected: string | undefined
   let confirming = false
 
@@ -151,6 +166,7 @@ export function openRewind(host: RewindHost) {
       }
 
       prompts = promptRows(snapshot)
+      last = lastRow(snapshot)
       const newest = prompts.at(-1)
       selected = newest ? idOf(newest) : undefined
       state = 'ready'
@@ -180,7 +196,7 @@ export function openRewind(host: RewindHost) {
     run(p).catch((error: unknown) => session.notice(`${name} failed: ${errorText(error)}`, 'error'))
   }
 
-  const rewind = () => act(p => rewindTo(session, sid, p), 'Rewind')
+  const rewind = () => act(p => rewindTo(host, session, sid, p, last), 'Rewind')
   const branch = () => {
     if (picked() !== prompts[0]) {
       act(p => branchAt(host, session, sid, p), 'Branch')
@@ -222,7 +238,7 @@ export function openRewind(host: RewindHost) {
           icon="history"
           items={prompts.map(itemOf)}
           layout="timeline"
-          {...optional('message', state === 'error' ? [{ s: 'error', t: failure }] : undefined)}
+          {...optional('message', state === 'error' ? [{ s: 'error', t: failure }] : why ? [{ s: 'warning', t: why }] : undefined)}
           noun="prompts"
           onAction={{
             branch,

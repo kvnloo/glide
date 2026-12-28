@@ -7,6 +7,9 @@
 
 import type { AnyGatewayEvent, AnyGatewayEventName } from '@hermes/shared/gateway-types'
 
+import { panelPlugin } from '../panels/panel.js'
+import type { Panels } from '../panels/store.js'
+
 import { IGNORED } from './coverage.js'
 import { agentHandlers, type AgentsCx } from './handlers/agents.js'
 import { chromeHandlers, type ChromeCx } from './handlers/chrome.js'
@@ -29,7 +32,7 @@ export type Outcome = 'quiet' | 'render'
 export type Handlers<Cx> = { [K in EventName]?: (ev: EventOf<K>, cx: Cx) => Outcome }
 
 /** Everything the handlers reach of the app. */
-export type EventCx = AgentsCx & ChromeCx & ConnectionsCx & ProcessesCx & PromptsCx & SessionCx & TurnCx
+export type EventCx = AgentsCx & ChromeCx & ConnectionsCx & ProcessesCx & PromptsCx & SessionCx & TurnCx & { readonly panels: Pick<Panels, 'receive'> }
 
 /** Every handler, by event type; the feature tables name disjoint types (dispatch.test.ts checks). */
 export const HANDLERS = {
@@ -70,6 +73,13 @@ export function dispatcher(cx: EventCx, unknown: (type: string) => void = () => 
     // Own keys only: a type such as `constructor` names no handler.
     if (Object.hasOwn(TABLE, ev.type)) {
       return run(ev, cx) ?? 'quiet'
+    }
+
+    // Any plugin may show a panel here (panels/panel.ts): its event is named after it, so no table lists it.
+    const plugin = panelPlugin(ev.type)
+
+    if (plugin) {
+      return cx.panels.receive(plugin, ev.payload) ? 'render' : 'quiet'
     }
 
     if (!IGNORED_TYPES.has(ev.type) && !told.has(ev.type)) {

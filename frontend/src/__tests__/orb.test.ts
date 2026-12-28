@@ -83,6 +83,24 @@ describe('the orb animation', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('draws the same image again until the state changes, and none for a state it reached hidden', () => {
+    const { blob, orb } = make()
+
+    orb.update('working')
+    const drawn = orb.props()
+    vi.advanceTimersByTime(67 * 5)
+    expect(orb.props()).toBe(drawn)
+
+    orb.onEvent(stub<TspEvent>({ ev: 'visible', visible: false }))
+    const sent = blob.mock.calls.length
+    orb.update('waiting')
+    expect(orb.props()).toBe(drawn)
+    expect(blob).toHaveBeenCalledTimes(sent)
+
+    orb.onEvent(stub<TspEvent>({ ev: 'visible', visible: true }))
+    expect(orb.props()).toMatchObject({ alt: 'Hermes: waiting', blob: orbSvg('waiting', 0, true) })
+  })
+
   it('moves twice as far per step on the ultrafast tier, with no extra frames', () => {
     const { orb, set } = make()
 

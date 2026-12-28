@@ -160,6 +160,7 @@ function recordingHost() {
     media: { showAll: rec('media.showAll') },
     notices: { reset: rec('notices.reset') },
     processes: { poke: rec('processes.poke') },
+    panels: { adopt: rec('panels.adopt') },
     prs: { adopt: rec('prs.adopt') },
     queue: { server: { reset: rec('queue.reset') } },
     readBusyMode: rec('readBusyMode'),
@@ -219,6 +220,7 @@ describe('adoptSteps', () => {
       'activity.endCompaction',
       'forgetStatusNote',
       'agents.adopt b',
+      'panels.adopt',
       // The history.
       'transcript.load',
       'agents.scan',

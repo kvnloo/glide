@@ -26,6 +26,7 @@ import type { BackgroundProcess, Subagent } from '../model.js'
 import { Completion } from '../overlays/completion.js'
 import { OverlayStack } from '../overlays/overlay.js'
 import { Cron } from '../processes/cron.js'
+import { Panels } from '../panels/store.js'
 import { Processes } from '../processes/store.js'
 import { withClipboardImage } from '../hermes/clipboardImage.js'
 import { Viewer } from '../hermes/viewer.js'
@@ -35,7 +36,7 @@ import { PromptSheets } from '../prompts/sheets.js'
 import { LinkedPrs } from '../prs/linked.js'
 import { linkedPullRequests, LINKS_CHANGED } from '../prs/links.js'
 import { prList, writePrList } from '../prs/listFile.js'
-import { openUrl } from '../prs/open.js'
+import { openBeside, openUrl } from '../prs/open.js'
 import { adoptSteps } from '../session/adopt.js'
 import { Automation } from '../session/automation.js'
 import { SessionLifecycle } from '../session/lifecycle.js'
@@ -133,6 +134,15 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, settings, surface
     links: sid => linkedPullRequests(gw, sid),
     sid: () => session.ref.live
   })
+  /** The live panels other plugins show above the composer. */
+  const panels = new Panels({
+    changed,
+    draft: text => act().host.draft(text),
+    failed: text => transcript.notice(text, 'error'),
+    gw,
+    open: url => openBeside(url, launch.pane),
+    sid: () => session.ref.live
+  })
   // A link tool changed this conversation's links (a subagent's, which this transcript never sees).
   gw.on('event', (ev: { type: string }) => {
     if (ev.type === LINKS_CHANGED) {
@@ -223,6 +233,7 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, settings, surface
     media,
     notices,
     overlays: stack.items,
+    panels,
     presses,
     processes,
     prs,

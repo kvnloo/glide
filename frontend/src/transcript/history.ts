@@ -51,6 +51,18 @@ export function history({ kept, messages, id }: HistorySource): Entry[] {
       continue
     }
 
+    // A plugin's card is stored as a user row whose text is for the model; its own text is what shows.
+    if (m.display_kind === 'plugin_card') {
+      const card = str(record(m.display_metadata)?.['display_text'])?.trim()
+      turn = undefined
+
+      if (card) {
+        entries.push({ id: id('n'), kind: 'notice', text: card, tone: 'info' })
+      }
+
+      continue
+    }
+
     if (m.role === 'user') {
       turn = undefined
       promptAt = at

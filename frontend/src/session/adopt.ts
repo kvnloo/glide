@@ -14,6 +14,7 @@ import { durable, type DurableSessionId, type LiveSessionId, type SessionIds, ty
 import type { LinkedPrs } from '../prs/linked.js'
 import type { Media } from '../media.js'
 import type { ToolCall } from '../model.js'
+import type { Panels } from '../panels/store.js'
 import type { Processes } from '../processes/store.js'
 import type { PromptSheets } from '../prompts/sheets.js'
 import type { Transcript } from '../transcript/store.js'
@@ -59,6 +60,7 @@ export interface AdoptHost {
   readonly media: Pick<Media, 'showAll'>
   readonly notices: Pick<NoticeStrip, 'reset'>
   readonly processes: Pick<Processes, 'poke'>
+  readonly panels: Pick<Panels, 'adopt'>
   readonly prs: Pick<LinkedPrs, 'adopt'>
   readonly queue: { readonly server: Pick<PromptQueue['server'], 'reset'> }
   readonly sheets: Pick<PromptSheets, 'dropAll'>
@@ -144,6 +146,7 @@ export function adoptSteps(host: AdoptHost): readonly Adoptable[] {
     },
     // The last session's children are not this one's: a poll in flight for them drops its answer.
     { adopt: ({ ref }) => host.agents.adopt(ref.live) },
+    { adopt: () => host.panels.adopt() },
     {
       adopt: ({ r }) => {
         if (r.messages?.length) {

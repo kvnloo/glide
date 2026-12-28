@@ -37,6 +37,8 @@ hermes plugins install kvnloo/glide --ref COMMIT  # a commit of the `staging` br
 
 `staging` is Glide. `main` mirrors [`alt-glitch/hermes-tern`](https://github.com/alt-glitch/hermes-tern), which Glide is built on.
 
+Install it in a profile where hermes-tern is not enabled: Glide is hermes-tern plus its own parts, both register the same tools, and Hermes loads only one of the two.
+
 You need a Hermes Agent newer than the 0.23.0 release (run `hermes update`) and [Tern](https://stencil.so/tern). The plugin is built and tested on Tern 0.9.41. When the pane connects, it checks what the gateway supports. On a Hermes that is too old it opens no session and says to run `hermes update`.
 
 Then, in a Tern pane:
@@ -176,7 +178,7 @@ Ask the agent to guide you through a PR ("walk me through #22") and it reads the
 
 <p align="center"><img alt="The chat after asking for a guide, beside the prs block on the Guide tab of NousResearch/hermes-agent#153155: a summary and three numbered stops with notes, files and questions" src="docs/images/prs-guide.png" width="760"></p>
 
-The pane keeps its linked PRs and their guides in `$HERMES_HOME/plugin-data/glide/panes/<pane>.prs.json`, which the plugin reads (the format is in the plugin's README), and removes the file when you quit.
+The pane keeps its linked PRs and their guides in `$HERMES_HOME/plugin-data/hermes-tern/panes/<pane>.prs.json`, which is where the plugin reads them (the format is in the plugin's README), and removes the file when you quit.
 
 The links and guides themselves are kept for each conversation in `$HERMES_HOME/plugin-data/glide/pull-requests.json`, so they survive compression and resume.
 
@@ -188,6 +190,33 @@ hermes config set plugins.entries.glide.settings.enterprise_hosts '["github.myco
 
 The `prs` plugin shows github.com PRs only.
 
+## Live panels, for plugin authors
+
+Any Hermes plugin can put a live panel above the composer while it works: a title, Markdown (with the charts and diagrams a reply can hold), a list whose lines tick off, and up to four buttons.
+
+```python
+ctx.emit_to_session(session_id, "glide.panel", {
+    "id": "fix-header",                # send the same id again and the panel changes in place
+    "title": "Fixing the header",
+    "body": "Two of three pieces are in.",
+    "rows": [                          # state: waiting, running, done or failed
+        {"text": "Header spacing", "state": "done"},
+        {"text": "Phone layout", "state": "running", "detail": "2 files"},
+    ],
+    "actions": [
+        {"label": "Keep it", "call": "keep", "params": {"id": 1}},
+        {"label": "Take me there", "url": "http://localhost:5173/"},
+        {"label": "Close, but…", "say": "Close, but "},
+    ],
+})
+ctx.emit_to_session(session_id, "glide.panel", {"id": "fix-header"})  # no title: the panel goes away
+```
+
+- `call` runs the sending plugin's own `ctx.register_rpc` method, with `params` and the `session_id`. A panel cannot call another plugin.
+- `url` opens a page beside the chat. `say` puts words in the composer and sends nothing.
+- At most three panels show; a fourth takes the oldest one's place. When the user closes a panel, updates do not bring it back until the plugin takes it away and sends it again.
+- `emit_to_session` answers `False` when nobody has the session open. A Hermes client that is not Glide ignores the event.
+
 ## Security and privacy
 
 This section lists what the plugin does beyond drawing the chat, so you can decide before you install it.
@@ -198,7 +227,7 @@ This section lists what the plugin does beyond drawing the chat, so you can deci
 | **Commands** | The agent's shell commands get the chat's Tern pane variables (`TERN_PANE` and the window's) in their environment, through Hermes' per-session environment, in sessions that a Tern pane shows. The command itself is not changed: the approval sheet shows exactly what runs. `!cmd` and `{!cmd}` in the composer run through Hermes' own `shell.exec`, so its dangerous-command refusal applies. They run only when you type them: a pasted `{!cmd}` never runs. The composer's `/` commands are Hermes' own. |
 | **Processes** | `hermes glide` runs the frontend with Node, and the frontend runs `hermes gateway attach` each time it connects. A pasted image is read with `osascript` on macOS and with `hermes clipboard image` elsewhere. Opening the sidebar, a file or the pull requests beside the chat runs Tern's own `tern` CLI (`tern plugin list` checks for the `prs` plugin first). With `-w`, Hermes' own worktree functions run `git` in the repository. After a reply that has a mermaid or svg figure, the gateway runs `figure_check.py` in a `uv` subprocess, one at a time, with the figure's text on its standard input. |
 | **Reads outside its data** | Hermes' session database, read-only, from the plugin's Python half through Hermes' own `hermes_state` API: a conversation's compression lineage, its subagents' parents and the session a pane resumes. The frontend opens no Hermes file: sessions, transcripts and subagents come from the gateway. The output of the session's background processes, and the log files that their commands write to (for charts). The files you open from the chat. |
-| **Stored data** | `$HERMES_HOME/plugin-data/glide/`: linked pull requests (and each pane's list of them for the `prs` plugin), the conversation each Tern pane last showed (to resume it after a crash) and chart rules. Which pane shows which session (with its Tern variables) is kept in the gateway's memory only. `$HERMES_HOME/glide/settings.json`: the theme and chart settings. While a chat runs, a temporary file holds the id of the session the pane shows; `hermes glide` reads it when the chat ends and deletes it. |
+| **Stored data** | `$HERMES_HOME/plugin-data/glide/`: linked pull requests, the conversation each Tern pane last showed (to resume it after a crash) and chart rules. Which pane shows which session (with its Tern variables) is kept in the gateway's memory only. `$HERMES_HOME/plugin-data/hermes-tern/panes/`: each open pane's list of pull requests, where Tern's `prs` plugin reads it. `$HERMES_HOME/glide/settings.json`: the theme and chart settings. While a chat runs, a temporary file holds the id of the session the pane shows; `hermes glide` reads it when the chat ends and deletes it. |
 
 ## How it works
 

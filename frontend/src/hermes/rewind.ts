@@ -6,6 +6,7 @@
 import type { TranscriptMessage } from '@hermes/shared/gateway-events'
 import * as z from 'zod/mini'
 
+import { steerText } from '../transcript/messages.js'
 import type { AdaptedSnapshot } from '../wire/rpc.js'
 
 /** The snapshot rows a rewind target is read from. */
@@ -14,22 +15,32 @@ type Rows = Partial<Pick<AdaptedSnapshot, 'messages' | 'stored_messages'>>
 /** A row a rewind can name: the store's id is a safe integer. */
 type UserTurn = TranscriptMessage & { row_id: number }
 
-const COMPACTION_MARKERS = ['[CONTEXT COMPACTION', '[CONTEXT SUMMARY]:', '[END OF PRIOR CONTEXT']
+/** How the rows Hermes writes as the user begin (session_rules/turns.py `_is_synthetic_compression_user_turn`). */
+const WRITTEN = [
+  '[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns were compacted into the summary below.',
+  '[CONTEXT SUMMARY]:',
+  'Continue from the compressed conversation context above. This marker exists because',
+  '[IMPORTANT: Background process '
+]
+/** What a prompt kept in front of a compaction's summary is parted from it by. */
+const MERGED = '[END OF PRIOR CONTEXT — COMPACTION SUMMARY BELOW]'
 
-/** A human-authored user turn: no display-only kind but a typed /steer, a store id, and no compaction handoff. */
-function isUserTurn(row: TranscriptMessage): row is UserTurn {
-  const { content } = row
+/** Whether Hermes wrote user row `text`, by how it begins: a prompt that only quotes a marker is the user's. */
+function isWritten(text: string): boolean {
+  const at = text.indexOf(MERGED)
+  const head = (at < 0 ? text : text.slice(at + MERGED.length)).trimStart()
 
-  return (
-    row.role === 'user' &&
-    (!row.display_kind || row.display_kind === 'steer') &&
-    Number.isSafeInteger(row.row_id) &&
-    !(typeof content === 'string' && COMPACTION_MARKERS.some(marker => content.includes(marker)))
-  )
+  return WRITTEN.some(prefix => head.startsWith(prefix))
 }
 
-/** The stored rows win over a display projection. */
-const rowsOf = (snapshot: Rows): readonly TranscriptMessage[] => snapshot.stored_messages ?? snapshot.messages ?? []
+/** A human-authored user turn: no display-only kind but a typed /steer, a store id, and not a row Hermes wrote as the user. */
+function isUserTurn(row: TranscriptMessage): row is UserTurn {
+  return row.role === 'user' && (!row.display_kind || row.display_kind === 'steer') && Number.isSafeInteger(row.row_id) && !isWritten(promptText(row.content).text)
+}
+
+/** The live rows: the stored ones win over a display projection, and one a compression archived is no target. */
+const rowsOf = (snapshot: Rows): readonly TranscriptMessage[] =>
+  (snapshot.stored_messages ?? snapshot.messages ?? []).filter(row => !('archived' in row && row['archived']))
 
 /** The snapshot's human user turns, oldest first: the prompts a rewind or a branch can name. */
 export const userTurns = (snapshot: Rows): UserTurn[] => rowsOf(snapshot).filter(isUserTurn)
@@ -59,19 +70,26 @@ export const lastTurnRewind = undoRewind(1)
  * branch would copy nothing.
  */
 export function rowBefore(snapshot: Rows, rowId: number): number | null {
-  const earlier = rowsOf(snapshot)
-    .map(row => row.row_id)
-    .filter((id): id is number => typeof id === 'number' && Number.isSafeInteger(id) && id < rowId)
-
-  return earlier.length ? Math.max(...earlier) : null
+  return newest(rowIds(snapshot).filter(id => id < rowId))
 }
+
+/** The newest stored row: while it is the same, a rewind removes what the sheet showed and nothing more. */
+export const lastRow = (snapshot: Rows): number | null => newest(rowIds(snapshot))
+
+const rowIds = (snapshot: Rows): number[] =>
+  rowsOf(snapshot)
+    .map(row => row.row_id)
+    .filter((id): id is number => Number.isSafeInteger(id))
+
+const newest = (ids: readonly number[]): number | null => ids.reduce<number | null>((top, id) => (top === null || id > top ? id : top), null)
 
 /** A text part as a content list carries it: its type and its text, and nothing else. */
 const textPart = z.strictObject({ type: z.enum(['input_text', 'output_text', 'text']), text: z.string() })
 
 /**
  * A prompt's text parts, joined ('' when it has none), and whether it carried anything else (an
- * image, a file, a shape this does not know): those do not come back as text.
+ * image, a file, a shape this does not know): those do not come back as text. A steer's text is the
+ * user's words, without the marker Hermes stores around them.
  */
 export function promptText(content: unknown): { text: string; media: boolean } {
   const parts: readonly unknown[] = typeof content === 'string' ? [content] : Array.isArray(content) ? content : [null]
@@ -88,7 +106,7 @@ export function promptText(content: unknown): { text: string; media: boolean } {
     }
   }
 
-  return { media, text: text.trim() ? text : '' }
+  return { media, text: text.trim() ? (steerText(text) ?? text) : '' }
 }
 
 /** One prompt as the rewind sheet lists it. */
