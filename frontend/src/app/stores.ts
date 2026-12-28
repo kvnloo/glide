@@ -51,7 +51,9 @@ import { Activity } from '../turn/activity.js'
 import { PromptQueue } from '../turn/queue.js'
 import { canDrain, canSwitch, PromptRouter } from '../turn/router.js'
 import { agentFinishedLine, processExitedLine } from '../view/backgroundLines.js'
+import { afterDraft } from '../view/voice.js'
 import type { WelcomeContext } from '../view/welcome.js'
+import { Voice } from '../voice/control.js'
 
 import type { AppActions } from './actions.js'
 import type { ChatPorts } from './ports.js'
@@ -199,7 +201,8 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, settings, surface
     restore: prompt => act().restore(prompt),
     send: prompt => router.send(prompt, { queued: true }),
     ticket: () => session.ticket(),
-    transcript
+    transcript,
+    voiceEnded: () => voice.ended()
   })
   /** Where each prompt goes: sent, the busy path, behind the turn, or held. */
   const router: PromptRouter = new PromptRouter({
@@ -209,6 +212,22 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, settings, surface
     gw,
     queue,
     restore: prompt => act().restore(prompt),
+    ticket: () => session.ticket(),
+    transcript,
+    voiceEnded: () => voice.ended()
+  })
+  /** The microphone and the read-aloud replies: Hermes' own voice, driven from here. */
+  const voice = new Voice({
+    changed,
+    deliver: (text, send) => {
+      composer.set(afterDraft(composer.text, text), { pasted: [...composer.pasted, text] })
+
+      if (send) {
+        act().submitDraft({ spoken: true })
+      }
+    },
+    gw,
+    session,
     ticket: () => session.ticket(),
     transcript
   })
@@ -234,7 +253,8 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, settings, surface
     state: session,
     timers,
     title,
-    transcript
+    transcript,
+    voice
   }
   /** Which session the pane shows and how it switches: views, held requests, and the steps each adopt runs in order. */
   const life = new SessionLifecycle(
@@ -265,7 +285,10 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, settings, surface
         writeSessionFile(launch, id)
       },
       markViewer: (now, before) => viewer.show(now, before),
-      readBusyMode: () => void act().readBusyMode(),
+      readBusyMode: () => {
+        void act().readBusyMode()
+        void voice.configure()
+      },
       reportCwd: () => act().reportCwd(),
       restoreCompactions: () => void act().restoreCompactions(),
       showThoughts: sid => showThoughts({ gw, notice: (text, tone) => chat.notice(text, tone), settings }, sid)

@@ -56,6 +56,7 @@ import type { GateState, PromptRouter } from '../turn/router.js'
 import { type BusyMode, busyModeOf } from '../turn/serverQueue.js'
 import type { DockActions } from '../view/dock.js'
 import { isModal, shownPills } from '../view/dockModel.js'
+import type { Voice } from '../voice/control.js'
 import { openSidebar, specOf } from '../watch/spec.js'
 import { rpc } from '../wire/rpc.js'
 
@@ -86,6 +87,7 @@ export interface ActionsCx {
   readonly timers: Disposables
   /** The last lone Esc and the first Ctrl+C of a quit, for the double presses. */
   readonly presses: Presses
+  readonly voice: Voice
   /** The surface run() opened. */
   surface(): SurfaceHost
   changed(): void
@@ -181,7 +183,8 @@ export class AppActions {
       quit: () => chat.quit(),
       submitDraft: () => this.submitDraft(),
       toggleSidebar: () => this.toggleSidebar(),
-      transcript
+      transcript,
+      voice: cx.voice
     }
     this.events = {
       connect: cx.connect,
@@ -239,12 +242,11 @@ export class AppActions {
 
   // ── Prompts and commands ───────────────────────────────────────────
 
-  /** Sends the composer's draft, with the pastes it holds. */
-  submitDraft() {
+  /** Sends the composer's draft, with the pastes it holds; `spoken`: it ends with a transcript. */
+  submitDraft(from: { spoken?: true } = {}) {
     const pasted = [...this.#cx.composer.pasted]
-
     this.figures.reset()
-    this.submit(this.#cx.composer.take(), this.#cx.state.busyMode, pasted)
+    this.submit(this.#cx.composer.take(), this.#cx.state.busyMode, pasted, from)
   }
 
   /**
@@ -252,7 +254,7 @@ export class AppActions {
    * images. While a turn runs the prompt goes as `busy` says (the session's busy_input_mode by
    * default). `pasted`: the draft's pastes, whose `{!cmd}`s and leading `!` stay as written.
    */
-  submit(raw: string, busy: BusyMode = this.#cx.state.busyMode, pasted: readonly string[] = []) {
+  submit(raw: string, busy: BusyMode = this.#cx.state.busyMode, pasted: readonly string[] = [], from: { spoken?: true } = {}) {
     const { attachments, composer, transcript } = this.#cx
     const text = raw.trim()
 
@@ -285,7 +287,7 @@ export class AppActions {
     // A connect card the tool waits on would hold the typed message until its deadline: it continues.
     this.#cx.connect.yieldOpen()
     // The draft's images go with this prompt, whenever it is sent.
-    this.#cx.router.route({ images: attachments.take(), kind: 'typed', pasted, text }, busy)
+    this.#cx.router.route({ images: attachments.take(), kind: 'typed', pasted, text, ...from }, busy)
   }
 
   /** What the router's gates read: the session, the switch in flight, the turn, the compaction and the startup image. */

@@ -1,0 +1,35 @@
+// The microphone's events: its state, the words so far, and what was said (voice/control.ts keeps them).
+
+import type { Voice } from '../../voice/control.js'
+import type { Handlers } from '../dispatch.js'
+
+/** What the voice events reach of the app. */
+export interface VoiceCx {
+  readonly voice: Pick<Voice, 'onPartial' | 'onStatus' | 'onTranscript'>
+}
+
+export const voiceHandlers = {
+  'voice.status': (ev, cx) => {
+    if (ev.payload) {
+      cx.voice.onStatus(ev.payload)
+    }
+
+    return 'render'
+  },
+
+  'voice.partial': (ev, cx) => {
+    if (ev.payload) {
+      cx.voice.onPartial(ev.payload)
+    }
+
+    return 'render'
+  },
+
+  'voice.transcript': (ev, cx) => {
+    if (ev.payload) {
+      cx.voice.onTranscript(ev.payload)
+    }
+
+    return 'render'
+  }
+} satisfies Handlers<VoiceCx>

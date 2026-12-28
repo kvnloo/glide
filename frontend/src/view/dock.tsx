@@ -26,6 +26,7 @@ import { todoPanelNode } from './todos.js'
 import { type DockTray, type TrayActions, trayNode } from './tray.js'
 import { waitingAgentsRow, workingRow } from './ui/live.js'
 import { pill } from './ui/pill.js'
+import { type VoiceLine, voiceNode } from './voice.js'
 
 /** What the dock shows, by part; dockModel() builds it each frame. */
 export interface DockContext {
@@ -65,7 +66,7 @@ export type DockActivity =
   | { readonly kind: 'agents'; readonly count: number; readonly since: object; readonly startedAt: number }
 
 /** The composer: the draft, what Tern's editor shows over it, and the images the prompt carries. */
-export interface DockComposer {
+export interface DockComposer extends VoiceLine {
   readonly draft: Composer
   readonly placeholder: string
   /** The agent accepts prompts (for Tern's `send`). */
@@ -539,6 +540,7 @@ function composerNode(cx: DockContext, on: DockActions): JSX.Element {
           </row>
         ) : null}
         {route.reasons !== false ? effortChip(route, on) : null}
+        {voiceNode(cx.composer.voice)}
         {/* Tern puts its folder chip right before the composer's status node: an empty one keeps
             the chip there and the send key at the end. */}
         <status grow={1} key="extras" role="omp.composer.extras" transparent />

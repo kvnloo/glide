@@ -28,6 +28,7 @@ import type { Activity } from '../turn/activity.js'
 import type { PromptQueue } from '../turn/queue.js'
 
 import type { DockActivity, DockContext, ShellsPill } from './dock.js'
+import { voiceLine, type VoiceSource } from './voice.js'
 
 /** The composer's placeholder. */
 export const PLACEHOLDER = 'Ask Hermes — / commands · @ files'
@@ -38,6 +39,7 @@ export interface DockSources {
   readonly activity: Pick<Activity, 'busy' | 'compacting'>
   readonly composer: Composer
   readonly completion: Pick<Completion, 'ghost'>
+  readonly voice?: VoiceSource
   /** The open overlays, bottom first: a modal one on top takes the keys and the completion. */
   readonly overlays: readonly Pick<Overlay, 'modal'>[]
   readonly attachments: Pick<Attachments, 'chips'>
@@ -133,7 +135,8 @@ export function dockModel(src: DockSources, now: number, cached?: FrameReads): D
       draft: src.composer,
       ghost: modal ? '' : src.completion.ghost,
       placeholder: PLACEHOLDER,
-      ready: src.session.ref.live !== null
+      ready: src.session.ref.live !== null,
+      ...voiceLine(src.voice, src.composer)
     },
     now,
     pills: {

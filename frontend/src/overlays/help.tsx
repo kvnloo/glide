@@ -54,6 +54,7 @@ export const HOTKEYS: readonly { group: string; rows: [string[], string][] }[] =
       [[KEYS.background.label], 'Background processes and cron jobs (/ps)'],
       [[KEYS.prs.label], 'Pull requests Hermes linked (/prs)'],
       [[KEYS.sidebar.label], 'Session sidebar: branch, PRs, changes (/sidebar)'],
+      [['ctrl+b'], 'Start / end a recording once /voice on (voice.record_key in Hermes\' config changes the key); Esc drops it'],
       [[KEYS.clipboardImage.label], 'Attach the clipboard image (also ⌘V of an image, a dropped image file, /paste)'],
       [['down'], 'Focus the agents / shells / PR pills (empty prompt); ← → switch, Enter opens, Esc returns'],
       [[KEYS.cancel.label], 'Answer no to the open sheet / clear the draft and images / interrupt / exit (twice)'],

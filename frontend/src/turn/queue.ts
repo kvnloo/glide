@@ -9,6 +9,7 @@ import type { Image } from '../draft/attachments.js'
 import type { NoticeEntry } from '../model.js'
 import { internalNotice } from '../transcript/messages.js'
 import type { SessionTicket } from '../session/state.js'
+import { endedVoice } from '../voice/control.js'
 import { admissionOf, type Requester, rpc } from '../wire/rpc.js'
 
 import { steerTurn } from './control.js'
@@ -59,6 +60,8 @@ export interface QueueHost {
   busy(): boolean
   /** The session is adopted and idle: the oldest held prompt may go. */
   canDrain(): boolean
+  /** The gateway took a prompt as a stop phrase: voice ended, and no turn starts. */
+  voiceEnded(): void
   /** Asks for a render. */
   changed(): void
   /** Puts a prompt that did not go back into the composer. */
@@ -182,6 +185,9 @@ export class PromptQueue {
 
       if (id !== undefined) {
         this.server.admitted(own, id)
+      } else if (endedVoice(r)) {
+        this.server.drop(own)
+        host.voiceEnded()
       }
     } catch (error) {
       // Back to the composer only while it was still being submitted: one the FIFO listed meanwhile

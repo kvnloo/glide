@@ -21,6 +21,7 @@ import type { Automation } from '../session/automation.js'
 import type { ThemeMode } from '../settings.js'
 import type { Transcript } from '../transcript/store.js'
 import type { Busy } from '../turn/activity.js'
+import type { Voice } from '../voice/control.js'
 
 /** The session as the ports read it, live: each read sees the current ids and info. */
 export interface SessionView {
@@ -47,6 +48,7 @@ export interface ChatPorts extends OverlayHost {
   readonly automation: Automation
   /** The session sidebar's last read of git, which the Changes sheet starts from. */
   readonly sidebar: { readonly state: GitState | undefined }
+  readonly voice: Pick<Voice, 'command'>
   /** The open overlays, bottom first. */
   readonly overlays: readonly Overlay[]
   /** Whose colors hermes wears. */

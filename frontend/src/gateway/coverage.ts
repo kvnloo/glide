@@ -44,9 +44,6 @@ export const IGNORED = [
   'tool.output_risk',
   'tool.progress',
   'voice.interrupted',
-  'voice.partial',
-  'voice.status',
-  'voice.transcript',
   'wake.detected'
 ] as const satisfies readonly EventName[]
 

@@ -47,7 +47,8 @@ function setup({ busy = true, canDrain = false, sid = S1 }: { busy?: boolean; ca
     transcript: {
       notice: (text, tone) => log.push(`${tone ?? 'info'}: ${text}`),
       steer: text => log.push(`steer ${text}`)
-    }
+    },
+    voiceEnded: () => log.push('voice ended')
   }
 
   return { gw, log, queue: new PromptQueue(host), settle: () => settle(gw), state }
