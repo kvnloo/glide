@@ -19,7 +19,7 @@ export const voiceHandlers = {
 
   'voice.partial': (ev, cx) => {
     if (ev.payload) {
-      cx.voice.onPartial(ev.payload)
+      cx.voice.onPartial(ev.payload, ev.session_id)
     }
 
     return 'render'

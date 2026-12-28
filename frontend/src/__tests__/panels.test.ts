@@ -123,6 +123,40 @@ describe('live panels', () => {
     expect(pane.app.stores.panels.shown()).toEqual([])
   })
 
+  it("ignores a stale button call that settles after leaving and returning to the same session", async () => {
+    const pending: Array<ReturnType<typeof Promise.withResolvers<unknown>>> = []
+    const pane = setup({
+      "plugin.demo.keep": () => {
+        const d = Promise.withResolvers<unknown>()
+        pending.push(d)
+        return d.promise
+      }
+    })
+    await send(pane, { actions: [{ call: "keep", label: "Keep" }], id: "a", title: "Ready?" })
+    await click(pane, button("Keep"))
+    expect(pending).toHaveLength(1)
+
+    // Leave s1 and return to s1
+    given.session(pane.app, "s2")
+    pane.app.stores.panels.adopt()
+    given.session(pane.app, "s1")
+    pane.app.stores.panels.adopt()
+
+    await send(pane, { actions: [{ call: "keep", label: "Keep" }], id: "a", title: "Ready again" })
+    await click(pane, button("Keep"))
+    expect(pending).toHaveLength(2)
+
+    // First call fails late: must not post an error or clear busy for the active second call
+    must(pending[0]).reject(new Error("stale failure"))
+    await settle()
+    expect(pane.app.transcript.entries.filter(e => e.kind === "notice" && e.text.includes("stale failure"))).toEqual([])
+    expect(pane.app.stores.panels.busy("demo/a")).toBe(true)
+
+    must(pending[1]).resolve({})
+    await settle()
+    expect(pane.app.stores.panels.busy("demo/a")).toBe(false)
+  })
+
   it("shows a plugin's card as its own line", async () => {
     const pane = setup()
     pane.emit('event', { payload: { card_id: 'share-1', plugin_id: 'demo', text: 'Shared.' }, session_id: 's1', type: 'plugin.card' })

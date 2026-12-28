@@ -28,6 +28,7 @@ export interface PanelsHost {
 export class Panels {
   readonly #host: PanelsHost
   #sid: LiveSessionId | null = null
+  #epoch = 0
   /** By key, oldest first; an update keeps its place. */
   readonly #shown = new Map<string, Panel>()
   /** Closed by the user: hidden until the plugin takes the panel away itself. */
@@ -109,6 +110,7 @@ export class Panels {
     }
 
     this.#sid = sid
+    this.#epoch += 1
     this.#shown.clear()
     this.#closed.clear()
     this.#busy.clear()
@@ -116,6 +118,7 @@ export class Panels {
 
   async #call(key: string, action: Extract<PanelAction, { kind: 'call' }>) {
     const sid = this.#host.sid()
+    const epoch = this.#epoch
 
     if (!sid || this.#busy.has(key)) {
       return
@@ -127,12 +130,12 @@ export class Panels {
     try {
       await this.#host.gw.request<unknown>(action.method, { ...action.params, session_id: sid })
     } catch (error) {
-      if (this.#host.sid() === sid) {
+      if (this.#epoch === epoch && this.#host.sid() === sid) {
         this.#host.failed(`${action.label}: ${errorText(error)}`)
       }
     }
 
-    if (this.#host.sid() === sid) {
+    if (this.#epoch === epoch && this.#host.sid() === sid) {
       this.#busy.delete(key)
       this.#host.changed()
     }

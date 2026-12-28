@@ -106,6 +106,10 @@ async function branchAt(host: RewindHost, session: SessionHost, sid: string, p: 
     return through === null ? null : { through_message_id: through }
   })
 
+  if (session.stale()) {
+    return
+  }
+
   if (!result) {
     return session.notice('That prompt is no longer in this session: nothing was branched.', 'warning')
   }
@@ -153,13 +157,25 @@ export function openRewind(host: RewindHost, why?: string) {
   let last: number | null = null
   let selected: string | undefined
   let confirming = false
+  let closed = false
+  let loadId = 0
+
+  const close = () => {
+    closed = true
+    host.close(overlay)
+  }
 
   const load = async () => {
+    const id = ++loadId
     state = 'loading'
     host.changed()
 
     try {
       const snapshot = await rpc(session.gw, 'session.resume', { session_id: sid })
+
+      if (closed || session.stale() || id !== loadId) {
+        return
+      }
 
       if (!snapshot || !('revision' in snapshot)) {
         throw new Error('the session did not report its stored messages')
@@ -171,6 +187,10 @@ export function openRewind(host: RewindHost, why?: string) {
       selected = newest ? idOf(newest) : undefined
       state = 'ready'
     } catch (error) {
+      if (closed || session.stale() || id !== loadId) {
+        return
+      }
+
       failure = errorText(error)
       state = 'error'
     }
@@ -187,13 +207,17 @@ export function openRewind(host: RewindHost, why?: string) {
       return
     }
 
-    host.close(overlay)
+    close()
 
     if (blocked(session)) {
       return
     }
 
-    run(p).catch((error: unknown) => session.notice(`${name} failed: ${errorText(error)}`, 'error'))
+    run(p).catch((error: unknown) => {
+      if (!session.stale()) {
+        session.notice(`${name} failed: ${errorText(error)}`, 'error')
+      }
+    })
   }
 
   const rewind = () => act(p => rewindTo(host, session, sid, p, last), 'Rewind')
@@ -246,7 +270,7 @@ export function openRewind(host: RewindHost, why?: string) {
               confirming = false
               host.changed()
             },
-            close: () => host.close(overlay),
+            close,
             confirm: rewind,
             retry: () => void load(),
             rewind: () => {
@@ -289,7 +313,7 @@ export function openRewind(host: RewindHost, why?: string) {
       }
 
       if (k.name === 'escape') {
-        host.close(overlay)
+        close()
       } else if (k.name === 'enter') {
         ask()
       } else if (k.name === 'b' && !k.ctrl && !k.meta) {

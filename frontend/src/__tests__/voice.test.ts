@@ -323,6 +323,59 @@ describe('a recording', () => {
     expect(p.said()).toContain('Voice is off: you said stop')
   })
 
+  it("ignores late or wrong-session partials when starting a new recording", async () => {
+    const opening = Promise.withResolvers<unknown>()
+    const p = talking({ "voice.record": r => (r["action"] === "stop" ? { status: "stopped" } : opening.promise) })
+    await p.press(RECORD)
+    await p.hear("voice.partial", { text: "from last recording" }, "s1")
+    await p.hear("voice.partial", { text: "from another session" }, "s2")
+    expect(p.app.stores.voice.partial).toBe("")
+    expect(p.ghost()).toBeUndefined()
+
+    opening.resolve({ status: "recording" })
+    await vi.waitFor(() => expect(p.app.stores.voice.phase).toBe("listening"))
+    await p.hear("voice.partial", { text: "other session" }, "s2")
+    expect(p.app.stores.voice.partial).toBe("")
+    await p.hear("voice.partial", { text: "this session" }, "s1")
+    expect(p.app.stores.voice.partial).toBe("this session")
+
+    await p.press(key("escape"))
+    expect(p.app.stores.voice.partial).toBe("")
+    await p.hear("voice.partial", { text: "after cancel" }, "s1")
+    await p.hear("voice.status", { state: "idle" }, "s1")
+    expect(p.app.stores.voice.partial).toBe("")
+  })
+
+  it("clears interrupted state across stop phrase, empty transcript, reconnect, and session switch", async () => {
+    const p = talking({ "session.create": () => ({ session_id: "s2", subscription_id: "sub2" }) })
+
+    // Stop phrase clears interrupted state
+    await p.hear("voice.interrupted", {}, "s1")
+    await p.hear("voice.transcript", { stop_phrase: true, text: "stop" }, "s1")
+    await p.hear("voice.transcript", { text: "stale after stop" }, "s1")
+    expect(p.prompts()).toEqual([])
+
+    // Empty transcript consumes interrupted state
+    await p.hear("voice.interrupted", {}, "s1")
+    await p.hear("voice.transcript", { text: "   " }, "s1")
+    await p.hear("voice.transcript", { text: "stale after blank" }, "s1")
+    expect(p.prompts()).toEqual([])
+
+    // Gateway disconnect clears interrupted state
+    await p.hear("voice.interrupted", {}, "s1")
+    p.app.stores.voice.lost()
+    await p.hear("voice.transcript", { text: "stale after disconnect" }, "s1")
+    expect(p.prompts()).toEqual([])
+
+    // Session switch clears interrupted state so returning later does not deliver stale transcripts
+    await p.hear("voice.interrupted", {}, "s1")
+    await p.app.stores.life.newSession()
+    given.session(p.app, "s1")
+    p.app.stores.voice.adopted()
+    await p.hear("voice.transcript", { text: "stale after switch back" }, "s1")
+    expect(p.prompts()).toEqual([])
+  })
+
   it("ignores another session's voice", async () => {
     const p = talking()
     await p.hear('voice.status', { state: 'listening' }, 'other')
@@ -428,6 +481,41 @@ describe('/voice', () => {
     expect(p.sent('voice.tts')).toEqual([{ text: 'after' }])
   })
 
+  it("does not mutate or notify the new session when /voice off or /voice tts finishes after a switch", async () => {
+    const settingOff = Promise.withResolvers<unknown>()
+    const stoppingTts = Promise.withResolvers<unknown>()
+    let nextSession = 2
+    const base = gateway()
+    const p = talking({
+      ...base,
+      "session.create": () => {
+        const id = nextSession++
+        return { session_id: `s${id}`, subscription_id: `sub${id}` }
+      },
+      "slash.exec": r => (r["command"] === "voice off" ? settingOff.promise : base["slash.exec"](r)),
+      "voice.tts": r => (r["stop"] ? stoppingTts.promise : {})
+    })
+
+    await p.app.stores.voice.command("on")
+    const offCmd = p.app.stores.voice.command("off")
+    await settle()
+    await p.app.stores.life.newSession()
+    const beforeOff = p.app.stores.transcript.entries.length
+    settingOff.resolve({ output: "off" })
+    await offCmd
+    expect(p.app.stores.transcript.entries.length).toBe(beforeOff)
+
+    await p.app.stores.voice.command("on")
+    await p.app.stores.voice.command("tts")
+    const ttsCmd = p.app.stores.voice.command("tts")
+    await settle()
+    await p.app.stores.life.newSession()
+    const beforeTts = p.app.stores.transcript.entries.length
+    stoppingTts.resolve({})
+    await ttsCmd
+    expect(p.app.stores.transcript.entries.length).toBe(beforeTts)
+  })
+
   it('ends voice when a stop phrase is typed: the pane waits for no turn', async () => {
     const p = talking({ 'prompt.submit': () => ({ voice_stopped: true }) })
     await p.type('stop')
@@ -441,6 +529,7 @@ describe('recordKey', () => {
   it("reads Hermes' spellings, and keeps Ctrl+B for what the pane cannot give it", () => {
     expect(recordKey('Control + Space')).toMatchObject({ label: 'Ctrl+Space', name: 'space', with: ['ctrl'] })
     expect(recordKey('option+r').label).toBe('Alt+R')
+    expect(recordKey('ctrl+ret')).toMatchObject({ label: 'Ctrl+Enter', name: 'enter', with: ['ctrl'] })
 
     // Interrupt, this pane's sidebar, no modifier, two modifiers, nothing.
     for (const raw of ['ctrl+c', 'alt+s', 'f5', 'ctrl+alt+r', undefined]) {

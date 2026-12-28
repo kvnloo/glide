@@ -121,6 +121,7 @@ export class Voice {
 
   /** A session was adopted, by a switch or a reconnect: its settings, and the stop Hermes never got. */
   adopted() {
+    this.#interrupted = undefined
     const c = this.#capture
 
     if (c?.phase === 'stranded') {
@@ -229,6 +230,7 @@ export class Voice {
 
   /** The gateway went away: what it still says of the recording is lost too. */
   lost() {
+    this.#interrupted = undefined
     const c = this.#capture
 
     if (!c) {
@@ -247,6 +249,7 @@ export class Voice {
   #settle(c: Capture) {
     if (this.phase) {
       c.phase = c.phase === 'starting' ? 'dropped' : 'finishing'
+      this.#partial = ''
     }
   }
 
@@ -347,6 +350,7 @@ export class Voice {
   #forget(c: Capture) {
     if (this.#capture === c) {
       this.#capture = undefined
+      this.#partial = ''
     }
   }
 
@@ -389,13 +393,19 @@ export class Voice {
     }
   }
 
-  onPartial({ text }: VoicePartialPayload) {
-    this.#partial = text.trim()
+  onPartial({ text }: VoicePartialPayload, sid: string | undefined) {
+    const c = this.#capture
+
+    if (c && c.sid === sid && (c.phase === 'listening' || c.phase === 'transcribing')) {
+      this.#partial = text.trim()
+    }
   }
 
   /** The user talked over session `sid`'s reply; Hermes says so before it sends the words. */
   onInterrupted(sid: string | undefined) {
-    this.#interrupted = sid
+    if (!this.#host.switching() && sid === this.#host.session.ref.live) {
+      this.#interrupted = sid
+    }
   }
 
   /** What was said in the shown session `sid`, once: sent with the draft. */
@@ -408,9 +418,17 @@ export class Voice {
 
     const text = p.text?.trim()
 
+    if (!text) {
+      if (!c && this.#interrupted === sid) {
+        this.#interrupted = undefined
+      }
+
+      return
+    }
+
     // A recording's words are used once, and never when it was dropped, even if they come after the pane
     // forgot it; an interruption's belong to the session shown, not to one being switched to.
-    if (!text || (c ? c.phase !== 'listening' && c.phase !== 'transcribing' : this.#interrupted !== sid || this.#host.switching())) {
+    if (c ? c.phase !== 'listening' && c.phase !== 'transcribing' : this.#interrupted !== sid || this.#host.switching()) {
       return
     }
 
@@ -425,6 +443,7 @@ export class Voice {
 
   /** Hermes turned the session's voice off, and says why. */
   ended(why = 'you said stop') {
+    this.#interrupted = undefined
     this.cancel()
     this.#aloud = null
     this.#host.transcript.notice(`Voice is off: ${why}. /voice on turns it back on.`)
@@ -473,9 +492,18 @@ export class Voice {
         // Hermes closes the microphone itself as voice goes off: not before the start was answered.
         await this.leave()
         await this.#setMode(sid, 'off')
+
+        if (!ticket.isCurrent()) {
+          return
+        }
+
         await this.#readAloud(false)
 
-        return transcript.notice('Voice is off.')
+        if (ticket.isCurrent()) {
+          transcript.notice('Voice is off.')
+        }
+
+        return
 
       case 'tts': {
         const on = await this.#mode(sid)
@@ -488,9 +516,14 @@ export class Voice {
           return transcript.notice(OFF, 'warning')
         }
 
-        await this.#readAloud(!this.#speaks())
+        const next = !this.#speaks()
+        await this.#readAloud(next)
 
-        return transcript.notice(this.#speaks() ? 'Replies are read aloud. /voice tts stops it.' : 'Replies are no longer read aloud.')
+        if (ticket.isCurrent()) {
+          transcript.notice(next ? 'Replies are read aloud. /voice tts stops it.' : 'Replies are no longer read aloud.')
+        }
+
+        return
       }
 
       default: {

@@ -16,6 +16,7 @@ const NAMED = new Map([
   ...['backspace', 'delete', 'enter', 'escape', 'space', 'tab'].map(n => [n, n] as const),
   ['bs', 'backspace'],
   ['del', 'delete'],
+  ['ret', 'enter'],
   ['return', 'enter'],
   ['esc', 'escape'],
   ['spc', 'space']

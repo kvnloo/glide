@@ -66,6 +66,31 @@ describe('rewind targets', () => {
     expect(undoRewind(1)(snapshot)).toEqual({ target_message_id: 2 })
   })
 
+  it("keeps an assistant reply that quotes steer framing intact", () => {
+    const quoted = "[OUT-OF-BAND USER MESSAGE — sent while you worked]\nquoted steer\n[/OUT-OF-BAND USER MESSAGE]\nExplained above."
+    const messages = [
+      { content: "how does steer framing work?", role: "user", row_id: 1 },
+      { content: quoted, role: "assistant", row_id: 2 }
+    ]
+
+    expect(promptRows({ messages })).toMatchObject([{ reply: quoted, row: 1, text: "how does steer framing work?" }])
+  })
+
+  it("ignores blank user rows when finding rewind targets", () => {
+    const messages = [
+      { content: "real prompt", role: "user", row_id: 1 },
+      { content: "answer", role: "assistant", row_id: 2 },
+      { content: "", role: "user", row_id: 3 },
+      { content: "   ", role: "user", row_id: 4 },
+      { content: null, role: "user", row_id: 5 },
+      { content: [], role: "user", row_id: 6 },
+      { content: [{ text: "  ", type: "text" }], role: "user", row_id: 7 }
+    ]
+
+    expect(userTurns({ messages }).map(t => t.row_id)).toEqual([1])
+    expect(undoRewind(1)({ messages })).toEqual({ target_message_id: 1 })
+  })
+
   it("a branch before a prompt ends at the row before it; the first prompt's has none", () => {
     expect(rowBefore({ messages: MESSAGES }, 3)).toBe(2)
     expect(rowBefore({ messages: MESSAGES }, 8)).toBe(7)
@@ -255,6 +280,54 @@ describe('the rewind sheet', () => {
 
     expect(gw.sent('session.mutate')).toEqual([])
     expect(must(picker(sheetNode).p)['actions']).toContainEqual(expect.objectContaining({ disabled: expect.stringContaining('first prompt'), id: 'branch' }))
+  })
+
+  it("suppresses stale load, branch missing-prompt, and failed-action notices after leaving the session", async () => {
+    let stale = false
+    const resume = Promise.withResolvers<unknown>()
+    const gw = new FakeGateway({ replies: { "session.resume": () => resume.promise } })
+    const session = sessionHost(gw, { stale: () => stale })
+    const changed = vi.fn()
+    const opened: Overlay[] = []
+    openRewind({ changed, close: vi.fn(), control: () => session, open: o => void opened.push(o) })
+    const callsWhileLoading = changed.mock.calls.length
+    stale = true
+    resume.resolve(snapshot())
+    await settle()
+    expect(changed.mock.calls.length).toBe(callsWhileLoading)
+    expect(must(picker(opened[0]).p)["state"]).toBe("loading")
+
+    // Stale branch when prompt vanished
+    let branchStale = false
+    const secondRead = Promise.withResolvers<unknown>()
+    let reads = 0
+    const b1 = await sheet(
+      { "session.resume": () => (reads++ === 0 ? snapshot() : secondRead.promise) },
+      { stale: () => branchStale }
+    )
+    const b1Sheet = must(b1.opened[0])
+    b1Sheet.onKey(key("up"))
+    b1Sheet.onKey(key("b"))
+    branchStale = true
+    secondRead.resolve(snapshot(MESSAGES.slice(0, 1)))
+    await settle()
+    expect(b1.session.notice).not.toHaveBeenCalled()
+
+    // Stale error notice from failed rewind
+    let errStale = false
+    const mutating = Promise.withResolvers<unknown>()
+    const b2 = await sheet(
+      { "session.mutate": () => mutating.promise },
+      { stale: () => errStale }
+    )
+    const b2Sheet = must(b2.opened[0])
+    b2Sheet.onKey(key("enter"))
+    b2Sheet.onKey(key("enter"))
+    await settle()
+    errStale = true
+    mutating.reject(new Error("boom"))
+    await settle()
+    expect(b2.session.notice).not.toHaveBeenCalled()
   })
 
   it('does not open while a turn runs or prompts wait', () => {

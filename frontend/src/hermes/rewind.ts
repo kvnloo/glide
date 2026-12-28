@@ -35,7 +35,13 @@ function isWritten(text: string): boolean {
 
 /** A human-authored user turn: no display-only kind but a typed /steer, a store id, and not a row Hermes wrote as the user. */
 function isUserTurn(row: TranscriptMessage): row is UserTurn {
-  return row.role === 'user' && (!row.display_kind || row.display_kind === 'steer') && Number.isSafeInteger(row.row_id) && !isWritten(partsOf(row.content).text)
+  if (row.role !== 'user' || (row.display_kind && row.display_kind !== 'steer') || !Number.isSafeInteger(row.row_id) || row.content == null) {
+    return false
+  }
+
+  const { media, text } = partsOf(row.content)
+
+  return (Boolean(text.trim()) || media) && !isWritten(text)
 }
 
 /** The live rows: the stored ones win over a display projection, and one a compression archived is no target. */
@@ -136,7 +142,7 @@ export function promptRows(snapshot: Rows): PromptRow[] {
       out.push({ after: 0, reply: '', row: row.row_id, steer: row.display_kind === 'steer', ...promptText(row.content) })
     } else if (row.role === 'assistant' && !row.display_kind) {
       const last = out.at(-1)
-      const said = promptText(row.content).text
+      const said = partsOf(row.content).text.trim()
 
       if (last && said) {
         last.reply = said
