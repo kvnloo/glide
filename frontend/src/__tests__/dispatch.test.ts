@@ -46,7 +46,7 @@ vi.mock('../gateway/dispatch.js', async importOriginal => {
   }
 })
 vi.mock('@hermes/shared/prompt-history', () => ({ append: () => undefined, load: () => [] }))
-const home = mkdtempSync(join(tmpdir(), 'glide-dispatch-'))
+const home = mkdtempSync(join(tmpdir(), 'hermes-tern-dispatch-'))
 process.env['HERMES_HOME'] = home
 
 const { App } = await import('../app/chat.js')
@@ -66,23 +66,12 @@ afterEach(() => {
 
 /** What the switch the dispatcher replaced did with each fixture's events, in order. */
 const TODAY: Record<string, [string, Outcome][]> = {
-  'context-meter': [
-    ['gateway.ready', 'render'],
-    ['session.info', 'render'],
-    ['session.usage', 'render']
-  ],
   'turn-tools': [
     ['gateway.ready', 'render'],
     ['message.start', 'render'],
     ['message.delta', 'render'],
     ['tool.generating', 'render'],
     ['tool.start', 'render'],
-    ['tool.complete', 'render'],
-    ['tool.start', 'render'],
-    ['tool.complete', 'render'],
-    ['tool.start', 'render'],
-    ['tool.progress', 'render'],
-    ['tool.progress', 'render'],
     ['tool.complete', 'render'],
     ['tool.start', 'render'],
     ['tool.complete', 'render'],
@@ -104,6 +93,16 @@ const TODAY: Record<string, [string, Outcome][]> = {
     ['session.info', 'render'],
     ['message.complete', 'render']
   ],
+  'redirect-reply': [
+    ['gateway.ready', 'render'],
+    ['message.start', 'render'],
+    ['tool.start', 'render'],
+    ['tool.complete', 'render'],
+    ['message.delta', 'render'],
+    ['reasoning.delta', 'render'],
+    ['message.delta', 'render'],
+    ['message.complete', 'render']
+  ],
   'compress-resume': [
     ['gateway.ready', 'render'],
     ['message.start', 'render'],
@@ -112,44 +111,6 @@ const TODAY: Record<string, [string, Outcome][]> = {
     ['message.delta', 'render'],
     ['message.complete', 'render'],
     ['session.info', 'render']
-  ],
-  'agent-wait-tiles': [
-    ['gateway.ready', 'render'],
-    ['message.start', 'render'],
-    ['tool.start', 'render'],
-    ['tool.complete', 'render'],
-    ['subagent.start', 'render'],
-    ['subagent.tool', 'render'],
-    ['subagent.start', 'render'],
-    ['subagent.start', 'render'],
-    ['subagent.start', 'render'],
-    ['subagent.start', 'render'],
-    ['subagent.start', 'render'],
-    ['subagent.tool', 'render'],
-    ['subagent.complete', 'render'],
-    ['subagent.complete', 'render'],
-    ['subagent.complete', 'render'],
-    ['subagent.complete', 'render'],
-    ['subagent.complete', 'render'],
-    ['subagent.complete', 'render'],
-    ['message.complete', 'render']
-  ],
-  'agent-wait-solo': [
-    ['gateway.ready', 'render'],
-    ['message.start', 'render'],
-    ['tool.start', 'render'],
-    ['tool.complete', 'render'],
-    ['subagent.start', 'render'],
-    ['subagent.tool', 'render'],
-    ['subagent.complete', 'render'],
-    ['message.complete', 'render']
-  ],
-  'ask-control': [
-    ['gateway.ready', 'render'],
-    ['message.start', 'render'],
-    ['tool.start', 'render'],
-    ['tool.complete', 'render'],
-    ['message.complete', 'render']
   ],
   'approval-clarify': [
     ['gateway.ready', 'render'],
@@ -185,7 +146,7 @@ const EVENTS: [Record<string, unknown>, Outcome][] = [
   [{ payload: { key: 'k', text: 'credits low' }, session_id: 's1', type: 'notification.show' }, 'render'],
   [{ payload: { key: 'k' }, session_id: 's1', type: 'notification.clear' }, 'render'],
   [{ payload: { task_id: 't1', text: 'done' }, session_id: 's1', type: 'background.complete' }, 'render'],
-  [{ payload: { task_id: 'btw-task', question: 'q', text: 'a' }, session_id: 's1', type: 'btw.complete' }, 'render'],
+  [{ payload: { question: 'q', text: 'a' }, session_id: 's1', type: 'btw.complete' }, 'render'],
   [{ payload: { stderr_tail: '' }, type: 'gateway.start_timeout' }, 'render'],
   [{ payload: { attempt: 2, delay_ms: 10 }, type: 'gateway.reconnecting' }, 'render'],
   [{ payload: { title: 'T' }, session_id: 's1', type: 'session.title' }, 'render'],
@@ -301,11 +262,9 @@ describe('afterToolComplete', () => {
     const cx: ToolFanout = {
       agents: { scan: note('agents.scan') },
       connect: { watch: note('connect.watch') },
-      controls: { show: note('controls.show') },
       processes: { poke: note('processes.poke') },
       prs: { onCall: note('prs.onCall') },
       showImage: note('media'),
-      showArtifacts: note('artifacts'),
       sidebar: { poke: note('sidebar.poke') },
       transcript: { call: () => CALL, calls: () => [CALL] }
     }
@@ -315,14 +274,13 @@ describe('afterToolComplete', () => {
     return log
   }
 
-  it('tells the image, the agents, the PRs, the sidebar, the connect cards, a control and the processes, in that order', () => {
-    expect(told('read_file')).toEqual(['media', 'artifacts', 'agents.scan'])
-    expect(told('delegate_task')).toEqual(['media', 'artifacts', 'agents.scan'])
-    expect(told('link_pull_request')).toEqual(['media', 'artifacts', 'agents.scan', 'prs.onCall'])
-    expect(told('patch')).toEqual(['media', 'artifacts', 'agents.scan', 'sidebar.poke'])
-    expect(told('manage_connections')).toEqual(['media', 'artifacts', 'agents.scan', 'connect.watch'])
-    expect(told('ask_control')).toEqual(['media', 'artifacts', 'agents.scan', 'controls.show'])
-    expect(told('terminal')).toEqual(['media', 'artifacts', 'agents.scan', 'sidebar.poke', 'processes.poke'])
+  it('tells the image, the agents, the PRs, the sidebar, the connect cards and the processes, in that order', () => {
+    expect(told('read_file')).toEqual(['media', 'agents.scan'])
+    expect(told('delegate_task')).toEqual(['media', 'agents.scan'])
+    expect(told('link_pull_request')).toEqual(['media', 'agents.scan', 'prs.onCall'])
+    expect(told('patch')).toEqual(['media', 'agents.scan', 'sidebar.poke'])
+    expect(told('manage_connections')).toEqual(['media', 'agents.scan', 'connect.watch'])
+    expect(told('terminal')).toEqual(['media', 'agents.scan', 'sidebar.poke', 'processes.poke'])
   })
 })
 
@@ -334,7 +292,6 @@ describe('afterMessageComplete', () => {
       activity: { endBusy: note('endBusy'), endCompaction: note('endCompaction') },
       checkFigures: note('checkFigures'),
       drain: note('drain'),
-      prs: { poke: note('prs.poke') },
       sidebar: { poke: note('sidebar.poke') },
       summarize: note('summarize'),
       transcript: { compactions: { uncompact: which => void log.push(`uncompact ${String(which)}`) }, complete: note('complete') }
@@ -342,6 +299,6 @@ describe('afterMessageComplete', () => {
 
     afterMessageComplete({}, cx)
 
-    expect(log).toEqual(['complete', 'endBusy', 'checkFigures', 'endCompaction', 'uncompact running', 'summarize', 'drain', 'prs.poke', 'sidebar.poke'])
+    expect(log).toEqual(['complete', 'endBusy', 'checkFigures', 'endCompaction', 'uncompact running', 'summarize', 'drain', 'sidebar.poke'])
   })
 })

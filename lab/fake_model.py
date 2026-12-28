@@ -7,20 +7,24 @@ first-run prompts answered) and then serves until killed. What the model does is
 the user's prompt, so one home covers every flow:
 
     "approve"   -> a terminal call Hermes flags as dangerous (approval sheet); "approve long": a long one
-    "clarify"   -> a clarify call with choices (clarify sheet)
-    "control"   -> an ask_control call: a three-way choice (control sheet); "control slider": a slider
+    "clarify"   -> a clarify call with choices (clarify sheet); "clarify free": a typed answer,
+                   "clarify long": a multi-paragraph question, "clarify many": four long multi-select
+                   choices, "clarify several": three questions in one card
     "tool"      -> a harmless terminal call (tool card)
     "steps"     -> four calls in a row (commands, a read, a search), then an answer
+    "answerask…" -> (at the start) a command, then a long answer sent with a clarify call, then a
+                   short reply once it is answered: the agent's words before the question must not fold
     "work…"     -> (at the start) a turn like a real one: reasoning, short notes and tool calls
                    in rounds (commands, reads, a search, a slow command), then a long answer
     "script"    -> a heredoc script with sections and long output, run alone
     "slow"      -> one 8-second command, long enough to queue or steer a message
+    "stream…"   -> (at the start) a quick command, then a long reply streamed over about 20 s, slow
+                   enough to steer or redirect (busy_input_mode: interrupt) while it writes
     "solo…"     -> (at the start) one delegated agent with a long brief (context)
     "delegate…" -> (at the start) a delegate_task batch of three subagents, each running two slow
                    terminal calls before a slowly streamed answer; "delegate slow…": two 12 s calls
                    each, long enough to open the hub, the pane beside the chat, or quit and resume
     "nested…"   -> (at the start) one orchestrator subagent that delegates one slow worker of its own
-    "delegate tiles…" -> six subagents with progress notes and two 45 s terminal steps, for tile/overflow capture
     "background…" -> (at the start) a 90 s ticking background process that notifies on exit
     "watch…"    -> (at the start) a 2 min ticking background process watching for "tick 10"
     "jobchart…" -> (at the start) a 2 min background benchmark printing tok/s and loss against a
@@ -40,6 +44,8 @@ the user's prompt, so one home covers every flow:
                    the auxiliary model wrote for it in lab/chartbench.ts): real charts in the lab
     "ternenv"   -> (at the start) prints the TERN_* variables from a command, a background command and a Python cell's command
     "pr [URL…]" -> (at the start) links the PR URLs given, else a real public PR (link_pull_request)
+    "guide"     -> (at the start) a three-stop review guide for NousResearch/hermes-agent#153155
+                   (write_review_guide): the pane opens it on the prs plugin's Guide tab
     "sublink [URL]" -> (at the start) one subagent that links the PR URL given, else a real public PR:
                    the parent's transcript gets no link result, so its pane learns of the link
                    from the plugin's event alone
@@ -71,6 +77,28 @@ print("hello from hermes tern")
 """
 
 
+# The "stream" reply: long enough to read as a finished answer, written slowly.
+STREAMED = """Agreed: keep the login code untouched and make the merge its own step.
+
+## A separate handoff step
+
+Login gets one hook, "account saved". The handoff step listens for it and keeps its own state, so
+a failure is visible and can be retried without touching login.
+
+- **State:** the guest token, the attempt count, the last error and the result.
+- **Diagnosis:** every attempt logs one line with its outcome.
+- **Login code:** unchanged apart from the "account saved" event.
+
+## What the old ticket protected against
+
+| Threat | Old defence | New step |
+|---|---|---|
+| Code theft | single use, 15 min | no code exists |
+| Planted link | consent card | no link to plant |
+| Guessing | rate limits | 128-bit token |
+"""
+
+
 STEPS = [
     ("terminal", {"command": "ls"}),
     ("read_file", {"path": "README.md"}),
@@ -93,7 +121,7 @@ WORK = [
     ("The spec lists milestones. Let me check the frontend tests and run a slower step.",
      None,
      [("terminal", {"command": "sleep 3 && ls frontend/src | head -20"}),
-      ("write_file", {"path": "/tmp/glide-lab-note-{n}.md", "content": "lab note\n"})]),
+      ("write_file", {"path": "/tmp/hermes-tern-lab-note-{n}.md", "content": "lab note\n"})]),
     ("**Summarizing**\n\nI have enough to answer now: the plugin, the lab and the spec.",
      """Here is what I found.
 
@@ -113,7 +141,7 @@ committed bundle.
      []),
 ]
 
-SCRIPT = """cat > /tmp/glide-lab.sh <<'EOF'
+SCRIPT = """cat > /tmp/hermes-tern-lab.sh <<'EOF'
 echo "== disk usage =="
 df -h / | tail -1
 echo "== biggest folders =="
@@ -121,7 +149,7 @@ ls -1 /usr | head -5
 echo "== numbers =="
 seq 1 120
 EOF
-sh /tmp/glide-lab.sh 2>&1 | cut -c1-120"""
+sh /tmp/hermes-tern-lab.sh 2>&1 | cut -c1-120"""
 
 TICKS = "for i in $(seq 1 {n}); do echo tick $i; sleep 1; done"
 
@@ -136,22 +164,6 @@ SUBAGENT_GOALS = [
 SUBAGENT_STEPS = [
     "sleep 3 && ls | head -5",
     "sleep 4 && date && find . -maxdepth 2 -name '*.md' | wc -l",
-]
-
-TILE_MARKER = "Lab delegate tiles"
-TILE_GOALS = [
-    "Survey repository folders",
-    "Read the lab workflow",
-    "Inspect agent progress events",
-    "Review tool intent headlines",
-    "Check settled task summaries",
-    "Inspect dock agent navigation",
-]
-TILE_STEPS = [
-    ("I have scoped the read-only survey.\nI am collecting the first progress sample.",
-     "printf 'Collecting the first progress sample\\n'; sleep 45; printf 'First sample collected\\n'"),
-    ("The first progress sample is collected.\nI am checking the second sample before reporting.",
-     "printf 'Checking the second progress sample\\n'; sleep 45; printf 'Second sample collected\\n'"),
 ]
 
 # "delegate slow…": the goals say so, and a child whose goal does takes these steps instead.
@@ -254,6 +266,21 @@ ERRANDS = [
 
 PR_URL = r"https://[^\s/]+/[^\s/]+/[^\s/]+/pull/\d+"
 DEFAULT_PR = "https://github.com/alt-glitch/hermes-tern/pull/22"
+# A guide for a real public PR (layer 5 of a 13-layer stack), with real paths and its head at the time.
+GUIDE = {
+    "url": "https://github.com/NousResearch/hermes-agent/pull/153155",
+    "head_sha": "1c52ab31cdbff74637aed58a9ebd65b480175564",
+    "summary": "Moves `tui_gateway/` under `hermes_agent/`. Most files are renames; read the few one-line import fixes.",
+    "stops": [
+        {"title": "The import fixes in agent/", "notes": "Each file changes one import to the new path.",
+         "files": ["agent/runtime_scope.py", "agent/secret_scope.py", "agent/title_generator.py"],
+         "questions": ["Does any import still name the old `tui_gateway` path?"]},
+        {"title": "Docs and security notes", "notes": "The paths in prose follow the move.",
+         "files": ["AGENTS.md", "SECURITY.md"], "questions": []},
+        {"title": "Attributes", "notes": "`.gitattributes` gains one line for the moved tree.",
+         "files": [".gitattributes", "not/in/this/pr.py"], "questions": ["Is the new pattern anchored?"]},
+    ],
+}
 # The goal the "sublink" prompt gives its subagent; the subagent's first move reads the URL from it.
 SUBLINK_GOAL = "Link the pull request "
 
@@ -276,23 +303,10 @@ def _subagent_calls(messages: list[dict]) -> list[dict] | None:
     return [_call("terminal", {"command": steps[done]}, f"call-step{done}")]
 
 
-# The "control" flow's ask_control arguments: a three-way choice, and a slider.
-CONTROL_CHOICE = {"id": "db", "kind": "choice", "prompt": "Which database should the demo use?",
-                  "options": [{"id": "postgres", "label": "Postgres", "detail": "the default"},
-                              {"id": "sqlite", "label": "SQLite"}, {"id": "duckdb", "label": "DuckDB"}]}
-CONTROL_SLIDER = {"id": "budget", "kind": "slider", "prompt": "Latency budget?", "min": 0, "max": 200, "step": 10,
-                  "value": 50, "unit": "ms"}
-
-
 def _calls(prompt: str, target: Path) -> list[dict] | None:
     words = prompt.lower()
     # Only a prompt that starts with it: the parent's completion notice quotes the delegation and
     # would otherwise dispatch again, forever.
-    if words.lstrip().startswith("delegate tiles"):
-        return [_call("delegate_task", {"tasks": [
-            {"goal": g, "context": TILE_MARKER + ": use the loopback progress sequence."}
-            for g in TILE_GOALS
-        ]})]
     if words.lstrip().startswith("delegate"):
         slow = SLOW if words.split()[1:2] == ["slow"] else ""
         return [_call("delegate_task", {"tasks": [{"goal": g + slow} for g in SUBAGENT_GOALS]})]
@@ -338,6 +352,8 @@ def _calls(prompt: str, target: Path) -> list[dict] | None:
     if words.lstrip().startswith("sublink"):
         url = re.search(PR_URL, prompt)
         return [_call("delegate_task", {"goal": SUBLINK_GOAL + (url.group(0) if url else DEFAULT_PR)})]
+    if words.lstrip().startswith("guide"):
+        return [_call("tool_call", {"name": "write_review_guide", "arguments": GUIDE}, "call-guide")]
     if words.lstrip().startswith("pr"):
         # A real public PR, linked the way an agent links one it opened (through the tool_call bridge
         # in case Tool Search defers the plugin's tools).
@@ -370,15 +386,52 @@ def _calls(prompt: str, target: Path) -> list[dict] | None:
             loop = " && ".join(f"for f in agent/{m}.py tests/test_{m}.py; do wc -l $f; done" for m in ("chat", "tools", "memory"))
             return [_call("terminal", {"command": f"cd {target} && {loop} && rm -rf -- {target}"})]
         return [_call("terminal", {"command": f"rm -rf -- {target}"})]
-    if "control" in words.split():
-        # Plugin tools sit behind Tool Search: called through the tool_call bridge, as a real model does.
-        control = CONTROL_SLIDER if "slider" in words.split() else CONTROL_CHOICE
-        return [_call("tool_call", {"name": "ask_control", "arguments": control}, "call-control")]
     if "clarify" in words:
-        return [_call("clarify", {"questions": [{"question": "Which colour?", "choices": ["red", "green", "blue"]}]})]
+        return [_call("clarify", {"questions": _clarify_questions(words)})]
     if "tool" in words:
         return [_call("terminal", {"command": "echo tool-ok && ls"})]
     return None
+
+
+CLARIFY_LONG = """I found two ways to migrate the session store, and they trade speed for safety:
+
+1. **Rewrite in place.** One pass over `state.db`, about 40 s on a 2 GB profile. A crash midway leaves a half-migrated file, so it needs a backup first.
+2. **Copy, then swap.** Writes a new file beside the old one and renames it at the end. Twice the disk for a minute, but the old file stays intact until the swap.
+
+Which one should I use for the profiles on this machine?"""
+
+# What each "clarify …" prompt asks: the clarify tool caps a question at four choices.
+CLARIFY = {
+    "free": [{"question": "What should the release be called?"}],
+    "long": [{"question": CLARIFY_LONG, "choices": ["Copy, then swap", "Rewrite in place, after a backup"]}],
+    "many": [{"question": "Which test suites should run before the merge?",
+              "choices": ["Unit tests for the gateway and the tools (fast, about 40 s, run on every push)",
+                          "The golden replays: every fixture in src/__tests__/fixtures fed through the app between scripted keys",
+                          "End-to-end in a headless Tern: the lab's fake model, each flow screenshotted and checked against the tree",
+                          "Everything above, then the slow model-backed evals on the nightly runner"],
+              "multi_select": True}],
+    "several": [{"question": "Which branch should the fix go on?", "choices": ["main", "release/0.22", "a new branch"]},
+                {"question": "Should I open the PR as a draft?", "choices": ["Yes, a draft", "No, ready for review"]},
+                {"question": "Anything the PR description must mention?"}],
+}
+
+# "answerask": the answer comes with the question it ends on, and the turn's last text is a short coda.
+ANSWER_ASK = [
+    ("Probing the repo with and without the App token.", [("terminal", {"command": "echo 'no token: 200' && echo 'app token: 403'"})]),
+    ("""Short answers first, then the db check.
+
+1. **Type failure: agreed.** GitHub's schema lets a timeline's `nodes` hold `null`; ours says every entry is an object.
+2. **Why the App can't read a public repo.** The org has an IP allow list, and it applies to authenticated requests even on public repos.
+3. **The nightly db check.** Honestly, I'd delete it: derived data is recomputed on every change.""",
+     [("clarify", {"questions": [{"question": "The nightly db check: delete it, or keep it?", "choices": ["Delete it", "Keep it"]}]})]),
+    ("Noted. Either way, the timeline fix from point 1 is needed.", []),
+]
+
+
+def _clarify_questions(words: str) -> list[dict]:
+    """The questions for "clarify [free|long|many|several]"; plain "clarify" picks a colour."""
+    picked = next((k for k in CLARIFY if k in words.split()), None)
+    return CLARIFY[picked] if picked else [{"question": "Which colour?", "choices": ["red", "green", "blue"]}]
 
 
 def _call(name: str, arguments: dict, call_id: str = "") -> dict:
@@ -485,14 +538,8 @@ class Model(BaseHTTPRequestHandler):
             content, delay = COMPACTION_SUMMARY, 2.5
             calls = None
         elif isinstance(system, str) and SUBAGENT_MARKER in system:
-            tile_mode = TILE_MARKER in str(messages)
-            done = sum(1 for m in messages if m.get("role") == "tool")
-            if tile_mode and done < len(TILE_STEPS):
-                content, command = TILE_STEPS[done]
-                calls = [_call("terminal", {"command": command}, f"call-tile{done}")]
-            else:
-                calls = None if tile_mode else _subagent_calls(messages)
-                content = None if calls else SUBAGENT_REPLY
+            calls = _subagent_calls(messages)
+            content = None if calls else SUBAGENT_REPLY
             delay = 0.15
         elif prompt.lower().lstrip().startswith("work"):
             # One round per request: the assistant messages since the prompt count the rounds done.
@@ -524,6 +571,24 @@ class Model(BaseHTTPRequestHandler):
             note, round_calls = TODOS_FLOW[min(done, len(TODOS_FLOW) - 1)]
             calls = [_call(name, args, f"call-t{done}-{i}") for i, (name, args) in enumerate(round_calls)] or None
             content, delay = note, 0.0
+        elif prompt.lower().lstrip().startswith("answerask"):
+            # One round per request, as the work prompt does: a probe, the answer with its question, a coda.
+            last_user = max(i for i, m in enumerate(messages) if m.get("role") == "user")
+            done = sum(1 for m in messages[last_user:] if m.get("role") == "assistant")
+            content, round_calls = ANSWER_ASK[min(done, len(ANSWER_ASK) - 1)]
+            calls = [_call(name, args, f"call-aa{done}") for name, args in round_calls] or None
+            if request.get("stream"):
+                self._stream(content, calls, 0.05)
+                return
+            delay = 0.0
+        elif prompt.lower().lstrip().startswith("stream"):
+            # A quick command (so the turn has work to fold), then the reply, slowly.
+            answered = bool(messages) and messages[-1].get("role") == "tool"
+            calls = None if answered else [_call("terminal", {"command": "sleep 1 && echo looked"}, "call-stream")]
+            if request.get("stream"):
+                self._stream(STREAMED if answered else None, calls, 0.5, pieces=40)
+                return
+            content, delay = (STREAMED if answered else None), 0.0
         elif prompt.lower().lstrip().startswith("figures") or "does not render in tern" in prompt.lower():
             # The figure check: one broken diagram, then only the fixed one when the frontend asks.
             if "does not render in tern" in prompt.lower():
@@ -560,7 +625,8 @@ class Model(BaseHTTPRequestHandler):
                         "choices": [{"index": 0, "message": message, "finish_reason": "tool_calls" if calls else "stop"}],
                         "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}})
 
-    def _stream(self, content: str | None, calls: list[dict] | None, delay: float = 0.0, reasoning: str | None = None):
+    def _stream(self, content: str | None, calls: list[dict] | None, delay: float = 0.0, reasoning: str | None = None,
+                pieces: int = 6):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
@@ -571,7 +637,7 @@ class Model(BaseHTTPRequestHandler):
         if content and (calls or reasoning) or not calls:
             # A few chunks so the transcript visibly streams.
             text = content or ""
-            step = max(1, len(text) // 6)
+            step = max(1, len(text) // pieces)
             deltas += [{"role": "assistant", "content": text[i:i + step]} for i in range(0, len(text), step)]
         if calls:
             deltas.append({"role": "assistant", "tool_calls": [{**c, "index": i} for i, c in enumerate(calls)]})
@@ -607,15 +673,17 @@ def write_home(home: Path, base_url: str) -> Path:
     home.mkdir(parents=True, exist_ok=True)
     plugins = home / "plugins"
     plugins.mkdir(exist_ok=True)
-    link = plugins / "glide"
+    link = plugins / "hermes-tern"
     if not link.exists():
         link.symlink_to(PLUGIN, target_is_directory=True)
     # JSON is YAML: no PyYAML needed here.
     (home / "config.yaml").write_text(json.dumps({
         "model": {"provider": "custom", "default": "fake-model", "base_url": base_url},
         "approvals": {"mode": "manual", "timeout": 300},
+        # FAKE_MODEL_CLARIFY_TIMEOUT=20 lets a clarify card time out while you watch.
+        "clarify": {"timeout": int(os.environ.get("FAKE_MODEL_CLARIFY_TIMEOUT") or 300)},
         "auxiliary": {"title_generation": {"enabled": False}},
-        "plugins": {"enabled": ["glide"], "disabled": []},
+        "plugins": {"enabled": ["hermes-tern"], "disabled": []},
         "telemetry": {"shared_metrics": {"enabled": False, "send": False, "offer_version": 2}},
         # A short tail, so /compress has something to summarize after a few turns.
         "compression": {"protect_last_n": 2, "protect_first_n": 0},

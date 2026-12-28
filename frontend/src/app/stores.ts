@@ -4,47 +4,27 @@
 // calls back; each closure here reads what it calls when it runs, never while the stores are made.
 
 import type { GatewayClient } from '@hermes/shared/gateway-client'
-import type { MessageCompletePayload } from '@hermes/shared/gateway-events'
-import type { Session } from '@stencil-hq/tern'
+import { dismissPromptSuggestion, offeredPromptSuggestion } from '@hermes/shared/prompt-suggestion'
 
 import { Agents } from '../agents/store.js'
-import { BtwThreads } from '../btw.js'
-import { FactoryPane } from '../chrome/factory.js'
 import { Hud } from '../chrome/hud.js'
 import { NoticeStrip } from '../chrome/notices.js'
 import { Reconnect } from '../chrome/reconnect.js'
 import { Sidebar } from '../chrome/sidebar.js'
-import { Theme, ternWindowTheme } from '../chrome/theme.js'
-import { euiSheets, setSvgInk } from '../eui/cards.js'
-import { GlidePages, pageThemeOf } from '../glideui/pages.js'
-import { Templates } from '../../../glide/frontend/templates.js'
-import { GlideWidgets } from '../glideui/widgets.js'
-import { focusBrowser, paneBlock, ternBrowser } from '../gev/globe.js'
-import { WorkTreeCard } from '../glideui/workTreeCard.js'
-import { ToolProgressCards } from '../../../glide/frontend/toolProgress.js'
-import { TodoHud } from '../todo-hud.js'
-import { fleetCommand } from '../commands/fleet.js'
+import { Theme } from '../chrome/theme.js'
+import { TrayState } from '../chrome/tray.js'
 import { dispatched } from '../commands/slash.js'
 import type { LaunchEnv } from '../config/env.js'
 import { ConnectWatcher } from '../connections/watcher.js'
-import { Controls } from '../controls/store.js'
 import { Disposables } from '../core/disposables.js'
-import { durable } from '../core/ids.js'
 import { Attachments } from '../draft/attachments.js'
 import { Composer } from '../draft/composer.js'
-import { Dictation } from '../draft/dictation.js'
-import { VimPreference } from '../draft/vim-preference.js'
 import type { Presses } from '../draft/keys.js'
 import type { Warned } from '../gateway/handlers/chrome.js'
-import { linkedPullRequests, LINKS_CHANGED } from '../github/links.js'
-import { PullRequests } from '../github/store.js'
-import type { Recorder } from '../hermes/dictation.js'
-import { MediaDelivery } from '../media-delivery.js'
 import { Media } from '../media.js'
-import { OperationalSheets } from '../operations.js'
+import type { BackgroundProcess, Subagent } from '../model.js'
 import { Completion } from '../overlays/completion.js'
 import { OverlayStack } from '../overlays/overlay.js'
-import { openUrl } from '../overlays/pullRequests.js'
 import { Cron } from '../processes/cron.js'
 import { Processes } from '../processes/store.js'
 import { withClipboardImage } from '../hermes/clipboardImage.js'
@@ -52,38 +32,35 @@ import { Viewer } from '../hermes/viewer.js'
 import { gatewayAuthor } from '../processes/widgets/author.js'
 import { chartMemory } from '../processes/widgets/memory.js'
 import { PromptSheets } from '../prompts/sheets.js'
-import { PrAside } from '../prs/aside.js'
+import { LinkedPrs } from '../prs/linked.js'
+import { linkedPullRequests, LINKS_CHANGED } from '../prs/links.js'
+import { prList, writePrList } from '../prs/listFile.js'
+import { openUrl } from '../prs/open.js'
 import { adoptSteps } from '../session/adopt.js'
 import { Automation } from '../session/automation.js'
 import { SessionLifecycle } from '../session/lifecycle.js'
-import { markPane } from '../session/pane.js'
+import { markPane, writeSessionFile } from '../session/pane.js'
+import { ProgramStatus } from '../session/programStatus.js'
 import { SessionState } from '../session/state.js'
 import { showThoughts } from '../session/thoughts.js'
 import { SessionTitle } from '../session/title.js'
-import { settingsFile, type SettingsSource } from '../settings.js'
+import type { SettingsSource } from '../settings.js'
 import type { SurfaceHost } from '../surface/host.js'
 import { Transcript } from '../transcript/store.js'
 import { Activity } from '../turn/activity.js'
 import { PromptQueue } from '../turn/queue.js'
 import { canDrain, canSwitch, PromptRouter } from '../turn/router.js'
+import { agentFinishedLine, processExitedLine } from '../view/backgroundLines.js'
 import type { WelcomeContext } from '../view/welcome.js'
-import { liveLabel } from '../view/workLogModel.js'
-import { LiveVoice } from '../voice/live.js'
-import { laneFeedFromEnv } from '../voice/lanes.js'
-import { TalkGateway } from '../voice/talk-gateway.js'
 
 import type { AppActions } from './actions.js'
 import type { ChatPorts } from './ports.js'
 
 /** What the stores are made over: the outside parties, what entry.ts read at startup, the app's later parts. */
 export interface StoresDeps {
-  /** The fork's host-aware media previews still use Tern's blob and capability ports. */
-  readonly tern: Pick<Session, 'blob' | 'caps'>
   readonly gw: GatewayClient
   readonly version: string
   readonly launch: LaunchEnv
-  /** Where dictation's microphone captures come from: dictation.py, unless injected by a test. */
-  readonly recorder: Recorder | undefined
   readonly settings: SettingsSource
   /** The actions, made over these stores: read only when a store calls back. */
   act(): AppActions
@@ -98,7 +75,7 @@ export interface StoresDeps {
 export type ChatStores = ReturnType<typeof chatStores>
 
 /** Makes every store of the chat pane over `chat`'s ports, in the order they depend on each other. */
-export function chatStores(chat: ChatPorts, { act, gw, launch, recorder, settings, surface, tern, version }: StoresDeps) {
+export function chatStores(chat: ChatPorts, { act, gw, launch, settings, surface, version }: StoresDeps) {
   const changed = () => chat.changed()
   const saved = settings.load()
   const jobCharts = saved.jobCharts !== false
@@ -107,18 +84,19 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, recorder, setting
   /** Tells the plugin which session this pane shows (hermes/viewer.ts). */
   const viewer = new Viewer(gw)
   const transcript = new Transcript()
-  const workTree = new WorkTreeCard(changed)
-  /** GL-108: the turn's tool calls as a live eui card in the transcript, settled at turn end. */
-  const toolProgress = new ToolProgressCards({
-    eui: () => chat.eui,
-    transcript: () => transcript,
-    cwd: () => session.info?.cwd ?? '',
-    label: (call, running) => liveLabel({ call, id: call.id, kind: 'tool' }, running)
-  })
   /** The working line's busy state and the compaction phase: their one owner. */
   const activity = new Activity()
   /** What the subagent, process and automation stores read of the app: the shown runtime id on each use. */
   const live = {
+    // Background work this pane saw run ended: a line in the transcript, where the turn is now.
+    agentFinished: (a: Subagent) => {
+      const line = agentFinishedLine(a)
+      transcript.event(line.text, line.tone)
+    },
+    processEnded: (p: BackgroundProcess) => {
+      const line = processExitedLine(p)
+      transcript.event(line.text, line.tone)
+    },
     changed,
     gw,
     // A command's dispatch envelope from outside a typed command (a goal or loop sheet's button).
@@ -130,14 +108,6 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, recorder, setting
   }
   /** Images tool calls showed, a URL's bytes fetched once and sent as a blob. */
   const media = new Media({ blob: (bytes, mime) => act().blob(bytes, mime) })
-  const mediaDelivery = new MediaDelivery({
-    tern,
-    gw,
-    session: () => session.ref.live,
-    cwd: () => session.info?.cwd,
-    backend: () => session.info?.terminal_backend ?? undefined,
-    changed
-  })
   /** The session's subagents, followed while they run (Task cards, the pill, the hub). */
   const agents = new Agents(live)
   /**
@@ -146,55 +116,35 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, recorder, setting
    */
   const processes = new Processes(live, { author: gatewayAuthor(gw, () => session.ref.live), enabled: () => jobCharts, memory: chartMemory() })
   const cron = new Cron(chat)
-  const sidebar = new Sidebar(chat, undefined, {
-    list: () => widgets.savedPages,
-    open: id => {
-      const page = widgets.savedPages.find(p => p.id === id)
-      if (page) void pages.reopen(page).then(v => {
-        if (!v.ok) chat.notice(v.problems.join('; '), 'warning')
-      })
-    }
-  })
-  const factory = new FactoryPane(chat, () => void fleetCommand(chat, 'factory'))
+  const sidebar = new Sidebar(chat)
   /** The session's standing /goal and /loop (the dock line above the pills and its sheets). */
   const automation = new Automation(live)
   /** The session's title, as Hermes names it: on the status strip and the tab. */
   const title = new SessionTitle(chat)
   /** The pills above the composer: the one holding the keys, and the todo panel's fold. */
   const hud = new Hud({ changed, open: pill => act().openPill(pill) })
-  const todoHud = new TodoHud()
-  /** The conversation's PRs; links are stored under the stored session id the tools see. */
-  const prs = new PullRequests({ changed, cwd: () => session.info?.cwd || null, links: sid => linkedPullRequests(gw, sid), sid: () => session.ref.live })
+  /** The conversation's linked PRs, kept in the pane's list file for Tern's `prs` plugin (prs/listFile.ts). */
+  const prs = new LinkedPrs({
+    changed: linked => {
+      writePrList(launch.pane, prList(session.ref.stored ?? '', session.info?.cwd || launch.cwd, linked))
+      changed()
+    },
+    guideWritten: ref => act().openPrs(ref, 'guide'),
+    links: sid => linkedPullRequests(gw, sid),
+    sid: () => session.ref.live
+  })
   // A link tool changed this conversation's links (a subagent's, which this transcript never sees).
   gw.on('event', (ev: { type: string }) => {
     if (ev.type === LINKS_CHANGED) {
       prs.relink()
     }
   })
-  /** The pull request docked at the pane's right edge (the PR aside). */
-  const prAside = new PrAside({
-    changed,
-    notice: (text, tone) => chat.notice(text, tone),
-    open: openUrl,
-    prs,
-    reveal: id => chat.reveal(id),
-    scroll: (id, to) => chat.scroll(id, to)
-  })
   const composer = new Composer()
-  /** Speech into the composer, after /voice on. */
-  const dictation = new Dictation({ changed, composer, note: (text, tone) => transcript.notice(text, tone) }, recorder)
-  const vimPreference = new VimPreference({ gw, composer, sid: () => session.ref.live, changed })
-  const btw = new BtwThreads(chat)
-  const operations = new OperationalSheets(chat)
   /** The open overlays; a modal one takes the keys from the completion list. */
   const stack = new OverlayStack({
     changed,
-    closed: overlay => {
-      btw.invalidateActions()
-      sheets.closed(overlay)
-    },
+    closed: overlay => sheets.closed(overlay),
     opened: overlay => {
-      btw.invalidateActions()
       if (overlay.modal) {
         // The sheet owns the keys now: a list or reply for the composer would only land under it.
         completion.dismiss()
@@ -208,15 +158,13 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, recorder, setting
   /** The prompt sheets the gateway's questions opened, and their approval-queue ids. */
   const sheets = new PromptSheets(chat)
   /** The connect cards the gateway opens, answered through it. */
-  const connect = new ConnectWatcher({ changed, gw, openUrl, sid: () => session.ref.live, transcript })
-  /** The ask_control calls' sheets; an answer goes to the agent as the user's next message. */
-  const controls = new Controls({
+  const connect = new ConnectWatcher({
     changed,
-    close: overlay => stack.close(overlay),
-    open: overlay => stack.open(overlay),
-    sid: () => durable(session.ref),
-    // Literal: a label is model-written text, so `{!cmd}` in it is never expanded.
-    tell: text => act().submit(text, false, 'queue', [text]),
+    closeOverlay: overlay => stack.close(overlay),
+    gw,
+    openOverlay: overlay => stack.open(overlay),
+    openUrl,
+    sid: () => session.ref.live,
     transcript
   })
   /** The gateway connection: down until the next gateway.ready, and its redial line. */
@@ -225,6 +173,8 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, recorder, setting
   const warned: Warned = { protocol: false, status: undefined }
   /** The gateway's keyed notices (credits, a slow start); the newest rides the status strip. */
   const notices = new NoticeStrip(chat)
+  /** Native Tern `omp.tray` peek and dismissal state. */
+  const tray = new TrayState(changed)
   /** The draft's images, those still uploading, and the launcher's startup image. */
   const attachments = new Attachments(
     {
@@ -235,13 +185,12 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, recorder, setting
       gw,
       launchCwd: launch.cwd,
       note: (text, tone) => transcript.notice(text, tone),
-      owner: () => session.ref
+      sid: () => session.ref.live
     },
     { clipboard: use => withClipboardImage(use, launch.hermes), startup: launch.image }
   )
   /** The prompts waiting behind the turn: held here, and the shared gateway's queue for this session. */
   const queue: PromptQueue = new PromptQueue({
-    allowImages: (sid, prompt) => router.allowImages(sid, prompt),
     busy: () => Boolean(activity.busy),
     canDrain: () => canDrain(act().gates()),
     changed,
@@ -259,31 +208,21 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, recorder, setting
     gates: () => act().gates(),
     gw,
     queue,
-    ownsImages: (sid, images) => attachments.ownsForSend(sid, images),
     restore: prompt => act().restore(prompt),
     ticket: () => session.ticket(),
     transcript
   })
   const shared = {
-    /** A finished reply's figures: the agent is asked once to resend those that would not render (figures.ts). */
-    checkFigures: (p: MessageCompletePayload) => act().figures.afterReply(p),
     activity,
     agents,
-    btw,
-    operations,
     automation,
     changed,
     composer,
-    vimPreference,
     connect,
-    controls,
-    factory,
     hud,
     media,
-    mediaDelivery,
     notices,
     overlays: stack.items,
-    prAside,
     presses,
     processes,
     prs,
@@ -295,7 +234,6 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, recorder, setting
     state: session,
     timers,
     title,
-    todoHud,
     transcript
   }
   /** Which session the pane shows and how it switches: views, held requests, and the steps each adopt runs in order. */
@@ -308,7 +246,6 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, recorder, setting
       drain: () => queue.drain(),
       gw,
       launch,
-      operations,
       rename: (sid, text) => title.rename(sid, text),
       shownElsewhere: id => viewer.shown(id),
       request: req => act().onRequest(req),
@@ -320,112 +257,48 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, recorder, setting
       ...shared,
       forgetStatusNote: () => {
         warned.status = undefined
+        tray.clear()
       },
       imageLanded: call => act().imageLanded(call),
-      markPane: id => markPane(launch, id),
+      markPane: id => {
+        markPane(launch, id)
+        writeSessionFile(launch, id)
+      },
       markViewer: (now, before) => viewer.show(now, before),
       readBusyMode: () => void act().readBusyMode(),
-      readShortcuts: () => void act().bindings.refresh(),
-      readVimPreference: () => void vimPreference.refresh(),
       reportCwd: () => act().reportCwd(),
       restoreCompactions: () => void act().restoreCompactions(),
       showThoughts: sid => showThoughts({ gw, notice: (text, tone) => chat.notice(text, tone), settings }, sid)
     })
   )
-  /** Per-connection duplex Hermes Talk call, not the legacy STT/TTS loop. */
-  const talkGateway = new TalkGateway(gw)
-  const liveVoice = new LiveVoice({
-    changed,
-    gw: talkGateway,
-    talk: true,
-    sid: () => session.ref.live,
-    switching: () => life.switching
-  })
-  /** The live call's helper lanes from the local lane broker; null when this machine has none. */
-  const laneFeed = laneFeedFromEnv(changed)
-  laneFeed?.start()
-  /** The widgets an agent mounted around the composer; chat.run() starts following settings.json. */
-  const pages = new GlidePages(ternBrowser, paneBlock, focusBrowser)
-  let themeRef: Theme | undefined
-  const widgets: GlideWidgets = new GlideWidgets({
-    file: settingsFile(),
-    pages,
-    changed,
-    cwd: () => session.info?.cwd || undefined,
-    restyled: () => {
-      theme.apply()
-      return theme.wal
-    },
-    retheme: (mode, restyle) => {
-      if (!theme.wear(mode) && restyle) theme.apply()
-      return theme.wal
-    },
-    theme: () => theme.mode,
-    sheet: (name, css) => {
-      if (euiSheets.get(name) === css) return
-      euiSheets.set(name, css)
-      surface().raw.stylesheet(name, css)
-    }
-  })
   /** Whose colors the surface wears, and the gateway's skin. */
-  const windowTheme = ternWindowTheme()
-  const theme = new Theme({
-    palette: palette => {
-      setSvgInk(palette)
-      surface().palette(palette)
-      // Pages the agent opened wear what the surface wears (no wallpaper read while the theme is built).
-      void pages.restyle(pageThemeOf(themeRef?.wal, palette))
+  const theme = new Theme({ settings, stylesheet: (name, css) => surface().stylesheet(name, css) }, saved.theme ?? 'tern')
+  const completion = new Completion(chat, gw, () => session.ref.live, {
+    dismiss: () => {
+      session.suggestion = dismissPromptSuggestion(session.suggestion)
     },
-    // Kept with the card sheets so a recovered surface gets the wallpaper variables again.
-    stylesheet: (name, css) => {
-      if (css === null) euiSheets.delete(name)
-      else euiSheets.set(name, css)
-      surface().raw.stylesheet(name, css)
-    },
-    ...(windowTheme ? { windowTheme } : {}),
-    style: () => widgets.style,
-    settings
-  }, process.env['GLIDE_AUTO_THEME'] === '1' ? 'auto' : saved.theme ?? 'tern')
-  themeRef = theme
-  /** Whole-app templates (the command palette's "Use Mono template"): theme, transcript style and panels at once. */
-  const templates = new Templates({
-    file: settingsFile(),
-    settings,
-    saved,
-    setTheme: mode => theme.set(mode),
-    closePage: id => pages.close(id),
-    reload: () => widgets.reload(),
-    changed,
-    entries: () => transcript.entries,
-    cwd: () => session.info?.cwd || undefined
+    offered: () => offeredPromptSuggestion(session.suggestion, {
+      blocked: !session.ref.live || life.switching || stack.items.at(-1)?.modal === true || Boolean(hud.focused),
+      busy: Boolean(activity.busy || activity.compacting || queue.count()),
+      hasDraft: Boolean(composer.text || attachments.any || composer.browsing)
+    })
   })
-  const completion = new Completion(chat, gw, () => session.ref.live, () => session.ref)
   const welcome: WelcomeContext = { version: version && version !== 'unknown' ? `v${version}` : '' }
+  /** The run status Tern shows on the pane and notifies about (OSC 7501), read after every frame. */
+  const programStatus = new ProgramStatus()
 
-  return { ...shared, attachments, completion, cron, dictation, laneFeed, life, liveVoice, talkGateway, router, stack, templates, theme, toolProgress, viewer, warned, welcome, widgets, workTree }
+  return { ...shared, attachments, completion, cron, life, programStatus, router, stack, theme, tray, viewer, warned, welcome }
 }
 
 /** Stops what the stores run on their own: every timer, the polls and the sidebar's reads. */
 export function disposeStores(s: ChatStores) {
-  s.mediaDelivery.clear(true)
-  s.liveVoice.dispose()
-  s.theme.dispose()
-  s.widgets.dispose()
-  s.workTree.dispose()
-  s.laneFeed?.stop()
-  s.dictation.dispose()
-  s.talkGateway.dispose()
-  s.media.invalidate()
   s.timers.dispose()
   s.connect.dispose()
-  s.controls.dispose()
   s.notices.dispose()
   s.reconnect.dispose()
   s.title.dispose()
   s.agents.dispose()
   s.processes.dispose()
-  s.prs.dispose()
   s.sidebar.dispose()
-  s.factory.dispose()
   s.cron.dispose()
 }

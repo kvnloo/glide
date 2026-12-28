@@ -15,7 +15,7 @@ import { FakeGateway, fakeTern, given, key, type Reply, settle } from './fakes.j
 
 vi.mock('@hermes/shared/prompt-history', () => ({ append: () => undefined, load: () => [] }))
 
-process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'glide-gates-'))
+process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'hermes-tern-gates-'))
 
 const { App } = await import('../app/chat.js')
 
@@ -105,7 +105,7 @@ describe('Activity: replace-only writes, last-write-wins labels', () => {
 
     expect(a.busy).not.toBe(first)
     expect(first?.label).toBe('Working…')
-    expect(a.busy).toEqual({ label: 'Thinking…', since: first?.since, startedAt: 1000 })
+    expect(a.busy).toEqual({ label: 'Thinking…', since: first?.since, startedAt: 1000, step: { at: expect.any(Number), since: expect.any(Object) } })
   })
 
   it("'Stopping…' lasts until the stream's next label", () => {
@@ -203,10 +203,10 @@ describe('App: the working line', () => {
 
     await press('escape')
     await press('escape')
-    expect(app.stores.activity.busy).toEqual({ label: 'Stopping…', since, startedAt: 0 })
+    expect(app.stores.activity.busy).toMatchObject({ label: 'Stopping…', since, startedAt: 0 })
 
     await emit('message.delta', { text: 'still going' })
-    expect(app.stores.activity.busy).toEqual({ label: 'Writing…', since, startedAt: 0 })
+    expect(app.stores.activity.busy).toMatchObject({ label: 'Writing…', since, startedAt: 0 })
   })
 
   it("a failed interrupt writes 'Working…' over whatever label came meanwhile", async () => {
@@ -220,7 +220,7 @@ describe('App: the working line', () => {
 
     stop.reject(new Error('boom'))
     await vi.waitFor(() => expect(app.stores.activity.busy?.label).toBe('Working…'))
-    expect(app.transcript.entries.at(-1)).toMatchObject({ kind: 'notice', text: 'Could not stop the turn: boom' })
+    expect(app.transcript.live?.blocks.at(-1)).toMatchObject({ kind: 'event', text: 'Could not stop the turn: boom', tone: 'error' })
   })
 })
 

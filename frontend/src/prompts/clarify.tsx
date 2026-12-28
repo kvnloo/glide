@@ -1,21 +1,23 @@
 // The clarify sheet: one to five questions, each a single or multiple choice with an Other row,
 // or a typed answer. Tabs move between the questions; each keeps its draft until the card is
-// answered as a whole (`{answers}`), and an empty answer cancels every question at once.
+// answered as a whole (`{answers}`), and an empty answer cancels every question at once. The
+// question is the sheet's title and any context the agent gave reads under it; every option shows
+// the number that picks it, and a line beside the buttons names the keys the sheet takes now. On
+// the shared gateway, which asks a call's questions one card at a time, the sheet says which
+// question of the call it is.
 
 import type { ClarifyResult } from '@hermes/shared/gateway-events'
+import type { JSX } from '@stencil-hq/tern'
 
-import { unmodified } from '../core/keys.js'
 import { Composer } from '../draft/composer.js'
-import { nativeOverlayKey } from '../overlays/identity.js'
 import type { Overlay, OverlayHost } from '../overlays/overlay.js'
+import { RECOMMENDED, splitQuestion } from '../tools/ask.js'
 import { actionsRow } from '../view/ui/button.js'
 
 import { answerWith, isCtrlC, moved, type Option, optionList, type Sending, sendingLine } from './ask.js'
 import type { ClarifyPrompt, Question } from './parse.js'
 import { promptKey } from './sheets.js'
 
-/** Strips the backend's `(Recommended)` suffix from clarify's first choice. */
-const RECOMMENDED = /\s*\(recommended\)\s*$/i
 
 /** One question's answer state, kept while the user moves between questions. */
 interface Draft {
@@ -23,6 +25,28 @@ interface Draft {
   picked: Set<number>
   typing: boolean
   other: Composer
+  /** A multiple choice's Other row is checked: its draft goes with the picks. Unchecking keeps the draft. */
+  otherOn: boolean
+}
+
+/** One key hint beside the buttons: the keys that do one thing (each a combo), then what they do. */
+type KeyHint = readonly [keys: readonly (readonly string[])[], does: string]
+
+/** The keys the sheet takes right now, in a quiet line beside its buttons. */
+function keysLine(hints: readonly KeyHint[]): JSX.Element {
+  return (
+    <row align="center" gap="md" key="keys" role="hermes.ask.keys">
+      {hints.map(([alternatives, does], i) => (
+        <row align="center" gap="xs" key={`k${i}`}>
+          {alternatives.flatMap((keys, j) => [
+            ...(j ? [<text key={`or${j}`} spans={[{ s: 'dim', t: '/' }]} wrap="none" />] : []),
+            <kbd key={`k${j}`} keys={[...keys]} />
+          ])}
+          <text key="t" spans={[{ s: 'dim', t: does }]} wrap="none" />
+        </row>
+      ))}
+    </row>
+  )
 }
 
 /** The first few words of a question, for its tab. */
@@ -37,6 +61,7 @@ export function clarifyOverlay(host: OverlayHost, prompt: ClarifyPrompt): Overla
   const answers = { ...prompt.answers }
   const drafts: Draft[] = questions.map(() => ({
     other: new Composer(),
+    otherOn: false,
     picked: new Set(),
     selected: 0,
     typing: false
@@ -56,23 +81,43 @@ export function clarifyOverlay(host: OverlayHost, prompt: ClarifyPrompt): Overla
   const optionsOf = (q: Question, d: Draft): Option[] => [
     ...q.choices.map((c, i): Option => ({
       checked: q.multi && d.picked.has(i),
-      ...(q.previews?.[i] ? { detail: q.previews[i] } : {}),
       id: `option:${i}`,
+      key: String(i + 1),
       label: c.replace(RECOMMENDED, ''),
       recommended: RECOMMENDED.test(c),
       role: q.multi ? 'omp.ask.check' : 'omp.ask.option'
     })),
-    { checked: q.multi && Boolean(d.other.text.trim()), detail: d.other.text || 'Type your own answer', id: 'other', label: 'Other…', role: q.multi && Boolean(d.other.text.trim()) ? 'omp.ask.other.check' : 'omp.ask.other' }
+    {
+      checked: q.multi && d.otherOn && d.other.text.trim() !== '',
+      // While the field below is open it holds the text; the row says it only once the field closes.
+      ...(d.typing ? {} : { detail: d.other.text || 'Type your own answer' }),
+      id: 'other',
+      key: String(q.choices.length + 1),
+      label: 'Other…',
+      role: q.multi ? 'omp.ask.other.check' : 'omp.ask.other'
+    }
   ]
+
+  /** The keys the current question takes, as its key line names them. */
+  const hintsOf = (q: Question, d: Draft): KeyHint[] => {
+    const typing = d.typing || !q.choices.length
+    const tab: KeyHint[] = questions.length > 1 ? [[[['tab']], 'next question']] : []
+
+    if (typing) {
+      return [[[['enter']], 'submit'], [[['escape']], q.choices.length ? 'back to the choices' : 'skip'], ...tab]
+    }
+
+    const numbers = [`1–${q.choices.length + 1}`]
+    const move: KeyHint = [[['up', 'down']], 'move']
+    const skip: KeyHint = [[['escape']], 'skip']
+
+    return q.multi
+      ? [move, [[['space'], numbers], 'toggle'], [[['enter']], 'submit'], skip, ...tab]
+      : [move, [[numbers], 'pick'], [[['enter']], 'choose'], skip, ...tab]
+  }
 
   /** Records the current question's answer and moves to the next unanswered one, or submits. */
   const commit = (answer: string | null) => {
-    // The visible draft must remain the answer that is in flight. In particular, a
-    // late pointer event must not change it while the gateway is deciding.
-    if (sending.busy) {
-      return
-    }
-
     const q = questions[step]
 
     if (q) {
@@ -94,10 +139,6 @@ export function clarifyOverlay(host: OverlayHost, prompt: ClarifyPrompt): Overla
 
   /** The answer the current question would get from Enter / Submit. */
   const submit = () => {
-    if (sending.busy) {
-      return
-    }
-
     const q = questions[step]
     const d = drafts[step]
 
@@ -116,23 +157,24 @@ export function clarifyOverlay(host: OverlayHost, prompt: ClarifyPrompt): Overla
     }
 
     const picked = [...d.picked].sort((a, b) => a - b).map(i => q.choices[i]?.replace(RECOMMENDED, '') ?? '')
+    // The Other draft counts while its row is checked, or while it is being typed.
+    const other = d.otherOn || d.typing ? typed : ''
 
     // Nothing checked: Enter takes the highlighted row, as a single pick would.
-    if (!picked.length && !typed && d.selected < q.choices.length) {
+    if (!picked.length && !other && d.selected < q.choices.length) {
       picked.push(q.choices[d.selected]?.replace(RECOMMENDED, '') ?? '')
     }
 
-    const values = typed ? [...picked, typed] : picked
+    const values = other ? [...picked, other] : picked
 
     commit(values.length ? JSON.stringify(values) : null)
   }
 
-  /** A click or Enter on row `i`: a radio answers, a checkbox toggles, Other starts typing. */
+  /**
+   * A click or Enter on row `i`: a radio answers, a checkbox toggles, Other starts typing. In a
+   * multiple choice, a checked Other with a draft unchecks instead (its draft stays for later).
+   */
   const activate = (i: number) => {
-    if (sending.busy) {
-      return
-    }
-
     const q = questions[step]
     const d = drafts[step]
 
@@ -142,25 +184,25 @@ export function clarifyOverlay(host: OverlayHost, prompt: ClarifyPrompt): Overla
 
     d.selected = i
 
-    if (i >= q.choices.length) {
+    if (i >= q.choices.length && q.multi && d.otherOn && !d.typing && d.other.text.trim()) {
+      d.otherOn = false
+    } else if (i >= q.choices.length) {
       d.typing = true
+      d.otherOn = true
     } else if (q.multi && d.picked.has(i)) {
       d.picked.delete(i)
     } else if (q.multi) {
       d.picked.add(i)
     } else {
-      // Even a native activation or a number key only selects. Submit owns the answer.
       d.typing = false
+
+      return submit()
     }
 
     host.changed()
   }
 
   const go = (to: number) => {
-    if (sending.busy) {
-      return
-    }
-
     step = (to + questions.length) % questions.length
     host.changed()
   }
@@ -181,17 +223,23 @@ export function clarifyOverlay(host: OverlayHost, prompt: ClarifyPrompt): Overla
       const d = drafts[step]
 
       if (!q || !d) {
-        return <overlay anchor="bottom" key={nativeOverlayKey(id)} modal role="omp.overlay.ask" size="md" />
+        return <overlay anchor="bottom" key={key} modal role="omp.overlay.ask" size="md" />
       }
 
       const freeText = !q.choices.length
-      const last = questions.every((other, i) => i === step || other.qid in answers)
-      const previewLabel = q.previews?.some(Boolean) && d.selected < q.choices.length ? q.choices[d.selected]?.replace(RECOMMENDED, '') : undefined
-      const previewDetail = q.previews?.[d.selected]
+      const place = prompt.place
+      // The card's last open question submits; on the shared wire, the call's last card does.
+      const last = questions.every((other, i) => i === step || other.qid in answers) && (!place || place.index === place.total - 1)
+      const { ask, context } = splitQuestion(q.question)
 
       return (
-        <overlay anchor="bottom" key={nativeOverlayKey(id)} modal role="omp.overlay.ask" size="md">
+        <overlay anchor="bottom" key={key} modal role="omp.overlay.ask" size="md">
           <col gap="md" key="body">
+            {place ? (
+              <row align="center" gap="sm" key="place" role="omp.ask.head">
+                <text key="count" spans={[{ s: 'dim', t: `Question ${place.index + 1} of ${place.total}` }]} wrap="none" />
+              </row>
+            ) : null}
             {questions.length > 1 ? (
               <row align="center" gap="sm" key="head" role="omp.ask.head">
                 <tabs
@@ -214,7 +262,8 @@ export function clarifyOverlay(host: OverlayHost, prompt: ClarifyPrompt): Overla
                 <text key="count" spans={[{ s: 'dim', t: `${step + 1} of ${questions.length}` }]} wrap="none" />
               </row>
             ) : null}
-            <md key="question" role="omp.ask.question" text={q.question} />
+            <md key="question" role="omp.ask.question" text={ask} />
+            {context ? <md key="context" role="hermes.ask.context" text={context} /> : null}
             {freeText
               ? null
               : optionList(
@@ -223,36 +272,21 @@ export function clarifyOverlay(host: OverlayHost, prompt: ClarifyPrompt): Overla
                   optionsOf(q, d),
                   d.selected,
                   i => {
-                    if (sending.busy) {
-                      return
-                    }
                     d.selected = i
                     d.typing = i >= q.choices.length
                     host.changed()
                   },
                   activate
                 )}
-            {previewLabel ? (
-              <col gap="xs" key="preview" role="omp.ask.preview">
-                <text key="label" spans={[{ s: 'strong', t: previewLabel }]} wrap="word" />
-                {previewDetail ? <text key="detail" spans={[{ s: 'dim', t: previewDetail }]} wrap="word" /> : null}
-              </col>
-            ) : null}
             {freeText || d.typing ? (
               <input
                 cursor={d.other.cursor}
                 key="answer"
                 onEdit={ev => {
-                  if (sending.busy) {
-                    return
-                  }
                   d.other.edit(ev)
                   host.changed()
                 }}
                 onUndo={() => {
-                  if (sending.busy) {
-                    return
-                  }
                   d.other.undo()
                   host.changed()
                 }}
@@ -262,26 +296,18 @@ export function clarifyOverlay(host: OverlayHost, prompt: ClarifyPrompt): Overla
               />
             ) : null}
             {sendingLine(sending)}
-            {actionsRow([
-              { hint: 'escape', key: 'skip', keys: ['escape'], label: 'Skip', onClick: () => commit(null) },
-              {
-                hint: `enter${q.multi && !d.typing ? ' · space toggles' : ''} · up/down move${questions.length > 1 ? ' · tab switches question' : ''}`,
-                key: 'submit',
-                keys: ['enter'],
-                kind: 'primary',
-                label: last ? 'Submit' : 'Next',
-                onClick: submit
-              }
-            ])}
+            {actionsRow(
+              [
+                { hint: 'escape', key: 'skip', keys: ['escape'], label: 'Skip', onClick: () => commit(null) },
+                { hint: 'enter', key: 'submit', keys: ['enter'], kind: 'primary', label: last ? 'Submit' : 'Next', onClick: submit }
+              ],
+              keysLine(hintsOf(q, d))
+            )}
           </col>
         </overlay>
       )
     },
     onKey: k => {
-      if (sending.busy) {
-        return true
-      }
-
       const q = questions[step]
       const d = drafts[step]
 
@@ -292,23 +318,21 @@ export function clarifyOverlay(host: OverlayHost, prompt: ClarifyPrompt): Overla
       const typing = d.typing || !q.choices.length
       const count = q.choices.length + 1
 
-      if (isCtrlC(k) || (k.name === 'escape' && unmodified(k) && sending.error)) {
+      if (isCtrlC(k) || (k.name === 'escape' && sending.error)) {
         // The whole card, not just this question: an empty answer is cancel-all ('' on the shared wire).
         cancel()
       } else if (k.name === 'tab' && questions.length > 1) {
         go(step + (k.shift ? -1 : 1))
-      } else if (k.name === 'escape' && unmodified(k) && typing && q.choices.length) {
+      } else if (k.name === 'escape' && typing && q.choices.length) {
         // Leave the Other field first; Esc on the list skips the question.
         d.typing = false
-      } else if (k.name === 'escape' && unmodified(k)) {
+      } else if (k.name === 'escape') {
         commit(null)
+      } else if (k.name === 'enter' && (typing || (q.multi && (d.selected < q.choices.length || d.other.text.trim())))) {
+        // A multiple choice submits on Enter; only an empty Other row opens its field instead.
+        submit()
       } else if (k.name === 'enter') {
-        if (unmodified(k)) {
-          if (typing || d.selected < q.choices.length) { submit() }
-          else { activate(d.selected) }
-        } else if (typing && !k.ctrl && !k.meta && (k.shift || k.alt)) {
-          d.other.key(k)
-        }
+        activate(d.selected)
       } else if (typing) {
         const to = q.choices.length ? moved(k, d.selected, count) : undefined
 
@@ -317,6 +341,7 @@ export function clarifyOverlay(host: OverlayHost, prompt: ClarifyPrompt): Overla
           d.selected = to
         } else if (k.name !== 'up' && k.name !== 'down') {
           d.other.key(k)
+          d.otherOn = true
         }
       } else {
         const to = moved(k, d.selected, count)
@@ -324,14 +349,15 @@ export function clarifyOverlay(host: OverlayHost, prompt: ClarifyPrompt): Overla
 
         if (to !== undefined) {
           d.selected = to
-        } else if (k.name === 'space' && q.multi && unmodified(k)) {
+        } else if (k.name === 'space' && q.multi) {
           activate(d.selected)
-        } else if (unmodified(k) && n >= 1 && n <= count) {
+        } else if (n >= 1 && n <= count) {
           activate(n - 1)
         } else if (k.text && !k.ctrl && !k.meta && k.name !== 'space') {
           // Typing on the list starts the Other answer.
           d.selected = q.choices.length
           d.typing = true
+          d.otherOn = true
           d.other.key(k)
         }
       }

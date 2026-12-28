@@ -4,21 +4,16 @@
 // arranges what a test starts from through the stores' own APIs.
 import { EventEmitter } from 'node:events'
 
+import { type JSX, type Key, node, Node, type NodeJson, type Region, type RegionName, type Renderable, type Session, Span, type ViewInput } from '@stencil-hq/tern'
 import type { GatewayClient } from '@hermes/shared/gateway-client'
 import type { SessionInfo } from '@hermes/shared/gateway-types'
-import { type JSX, type Key, node, Node, type NodeJson, type OpenOptions, type Region, type RegionName, type Renderable, type Session, Span, Surface, type SurfaceLink, type TspEvent, type ViewInput } from '@stencil-hq/tern'
-import { vi } from 'vitest'
 
 import type { SessionView } from '../app/ports.js'
 import { liveSessionId } from '../core/ids.js'
-import { nativeOverlayKey } from '../overlays/identity.js'
 import { REQUIRED_CAPABILITIES } from '../hermes/requirements.js'
 import type { Overlay } from '../overlays/overlay.js'
 import type { SessionState } from '../session/state.js'
 import type { Activity, Busy } from '../turn/activity.js'
-import { SurfaceView } from '../surface/lifecycle.js'
-
-const pinnedPaint = SurfaceView.prototype.paint
 
 /** One gateway answer: `request` resolves to what it returns and rejects with what it throws. */
 export type Reply = (params: Record<string, unknown>) => unknown
@@ -34,7 +29,7 @@ export function key(name: string, mods: Partial<Key> = {}): Key {
   return { alt: false, ctrl: false, meta: false, name, shift: false, ...mods }
 }
 
-/** Gateway stand-in: explicit handlers win; absent full-config reads return a valid empty profile. */
+/** A shared-gateway stand-in: `request` answers from `handlers` (else `{}`), `event` feeds the app. */
 export class FakeGateway extends EventEmitter {
   attached = true
   readonly calls: Call[] = []
@@ -57,18 +52,6 @@ export class FakeGateway extends EventEmitter {
     const handler = this.handlers.get(method)
 
     try {
-      // A fake has only the capabilities for methods explicitly registered
-      // by its test, never implicit permission to use old or foreign RPCs.
-      if (method === 'gateway.capabilities' && !handler) {
-        return Promise.resolve({
-          plugin_methods: [...this.handlers.keys()].filter(name => name.startsWith('glide.'))
-        })
-      }
-
-      if (!handler && method === 'config.get' && params['key'] === 'full') {
-        return Promise.resolve({ config: { display: {} } })
-      }
-
       return Promise.resolve(handler ? handler(params) : {})
     } catch (error) {
       return Promise.reject(error)
@@ -104,32 +87,29 @@ export type TernInput = { type: 'key'; key: Key } | { type: 'event'; event: Reco
 
 export interface FakeTernOptions {
   cols?: number
-  hour12?: boolean
   /** Whether the surface draws: it keeps each tree it is given (`frame`). A closed one draws nothing. */
   draws?: boolean
   features?: string[]
 }
 
 /** A Tern session on no terminal: `press` and `send` feed the app's input loop, `frame` is what it drew last. */
-export function fakeTern({ cols = 80, draws = false, features = [], hour12 = false }: FakeTernOptions = {}) {
+export function fakeTern({ cols = 80, draws = false, features = [] }: FakeTernOptions = {}) {
   const inputs: TernInput[] = []
   const waiting: ((r: IteratorResult<TernInput>) => void)[] = []
   const opened: unknown[] = []
   const focused: (string | null)[] = []
-  const ops: unknown[][] = []
   let frame: Renderable | undefined
 
-  // The test transport uses the actual pinned Surface contract. Capture Renderable only
-  // at the fixture boundary: production never forks on an incomplete mock.
-  const surfaces = new Set<Surface>()
-  if (draws) {
-    vi.spyOn(SurfaceView.prototype, 'paint').mockImplementation(function (this: SurfaceView, surface, tree) {
-      if (surfaces.has(surface)) {
-        frame = tree
+  const blank: object = new Proxy({}, { get: (_, name) => (name === 'closed' ? true : () => blank) })
+  const surface = draws
+    ? {
+        closed: false,
+        focus: (id: string | null) => void focused.push(id),
+        render: (tree: Renderable) => void (frame = tree),
+        settle: () => undefined,
+        stylesheet: () => undefined
       }
-      return pinnedPaint.call(this, surface, tree)
-    })
-  }
+    : blank
 
   const input = (value: TernInput) => {
     const wake = waiting.shift()
@@ -151,32 +131,11 @@ export function fakeTern({ cols = 80, draws = false, features = [], hour12 = fal
       return: async () => ({ done: true as const, value: undefined })
     }),
     blob: () => 'blob',
-    caps: { cols, features, hour12 },
+    caps: { cols, features },
     close: async () => undefined,
-    open: (options: OpenOptions) => {
+    open: (options: unknown) => {
       opened.push(options)
-      let surface: Surface
-      const link: SurfaceLink = {
-        credits: () => 1,
-        dropped: () => undefined,
-        send: message => {
-          if (message.verb === 'f') {
-            for (const op of message.body.ops) {
-              ops.push([...op])
-              if (op[0] === 'focus') {
-                focused.push(op[1])
-              }
-            }
-            // Credit only the fixture peer's genuinely emitted frame.
-            queueMicrotask(() => surface.acknowledge(message.body.s))
-          }
-        }
-      }
-      surface = new Surface(link, options.id ?? 'hermes', options)
-      surfaces.add(surface)
-      if (!draws) {
-        surface.gone()
-      }
+
       return surface
     }
   }
@@ -195,8 +154,6 @@ export function fakeTern({ cols = 80, draws = false, features = [], hour12 = fal
     opened,
     /** Each caret move a drawing surface was sent, in order. */
     focused,
-    /** Every frame op the surfaces were sent, in order (retained rows draw by op, not by `frame`). */
-    ops,
     /** Whether the app's input loop waits for its next input. */
     get reading(): boolean {
       return waiting.length > 0
@@ -205,9 +162,6 @@ export function fakeTern({ cols = 80, draws = false, features = [], hour12 = fal
     press: (k: Key | string) => input({ key: typeof k === 'string' ? key(k) : k, type: 'key' }),
     /** Delivers one Tern event. */
     send: (event: Record<string, unknown>) => input({ event, type: 'event' }),
-    /** The real SDK resolves node handlers before yielding unhandled events to App. */
-    dispatch: (event: TspEvent) =>
-      [...surfaces].find(surface => 'sf' in event && event.sf === surface.id)?.dispatch(event),
     /** Ends the input, as a pane that closes or a signal does. */
     end: () => waiting.shift()?.({ done: true, value: undefined })
   }
@@ -290,19 +244,6 @@ export function ofKind<T extends { kind: string }, K extends T['kind']>(value: T
   return value
 }
 
-/**
- * The control a node draws: for the native button `pressable` puts around one (view/ui/button.tsx),
- * the control inside, which keeps omp's role; any other node is its own.
- */
-export function face(n: Node): Node {
-  return n.kind === 'el' && n.props['tag'] === 'button' && n.props['role'] === undefined ? (n.children[0] ?? n) : n
-}
-
-/** `face()` on the wire form. */
-export function faceJson(n: NodeJson): NodeJson {
-  return n.k === 'el' && n.p?.['tag'] === 'button' && n.p['role'] === undefined ? (n.c?.[0] ?? n) : n
-}
-
 /** `n` as it goes on the wire, `{k, p?, c?}`. */
 export function tree(n: JSX.Element): NodeJson {
   if (!(n instanceof Node)) {
@@ -321,5 +262,5 @@ export function spanTexts(spans: unknown): string[] {
 
 /** An overlay with nothing to show that takes every key, for a test to open (`modal`: a question sheet). */
 export function stubOverlay(key: string, { modal }: { modal?: boolean } = {}): Overlay {
-  return { key, ...(modal === undefined ? {} : { modal }), node: id => node('col', { key: nativeOverlayKey(id) }), onKey: () => true }
+  return { key, ...(modal === undefined ? {} : { modal }), node: () => node('col'), onKey: () => true }
 }

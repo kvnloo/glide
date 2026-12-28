@@ -3,21 +3,13 @@
 import { vi } from 'vitest'
 
 import { Composer } from '../draft/composer.js'
-import { recordKey } from '../hermes/dictation.js'
-import { busyHint } from '../turn/busyInput.js'
 import type { DockActions, DockContext } from '../view/dock.js'
 import type { DockSources } from '../view/dockModel.js'
 
 /** Every dock action as a mock, with `over` in place of some. */
 export function dockActions(over: Partial<DockActions> = {}): DockActions {
   return {
-    onBtwView: vi.fn(),
-    onBtwDismiss: vi.fn(),
     onAgents: vi.fn(),
-    onDictate: vi.fn(),
-    onDictationCancel: vi.fn(),
-    onDictationDone: vi.fn(),
-    onContext: vi.fn(),
     onEdit: vi.fn(),
     onEffort: vi.fn(),
     onGoal: vi.fn(),
@@ -41,11 +33,10 @@ export function dockActions(over: Partial<DockActions> = {}): DockActions {
 export function dockContext(over: Partial<DockContext> = {}): DockContext {
   return {
     activity: { kind: 'idle' },
-    btwNotices: [],
     composer: { attachments: [], draft: new Composer(), placeholder: '', ready: true },
     now: 0,
     pills: {},
-    queue: { canSteer: false, hint: busyHint('queue'), rows: [] },
+    queue: { canSteer: false, rows: [] },
     route: { effort: '', model: 'm' },
     status: { branch: '' },
     ...over
@@ -56,25 +47,21 @@ export function dockContext(over: Partial<DockContext> = {}): DockContext {
 export function dockSources(over: Partial<DockSources> = {}): DockSources {
   return {
     activity: { busy: null, compacting: undefined },
-    btw: { notices: [] },
     agents: { running: () => [] },
-    attachments: { chips: () => [], uploading: false },
+    attachments: { chips: () => [] },
     automation: { goal: null, loop: () => null, loopSnapshot: null },
     completion: { ghost: '' },
     composer: new Composer(),
-    dictation: { capturing: false, heard: '', key: recordKey(undefined), phase: 'off' },
-    hud: { focused: undefined, todosOpen: false },
-    liveVoice: { blocked: false },
-    notices: { active: () => [], current: () => undefined, otherError: () => undefined },
+    hud: { focused: undefined, queueStart: 0, todosOpen: false },
+    notices: { current: () => undefined },
     overlays: [],
     processes: { recent: () => [] },
     prs: { entries: () => [] },
     queue: { rows: () => [] },
     reconnect: { redial: undefined },
-    session: { busyMode: 'queue', info: null, ref: { live: null }, usage: null },
+    session: { info: null, ref: { live: null }, usage: null },
     title: { text: '' },
     transcript: { currentTodos: () => undefined },
     ...over
   }
 }
-

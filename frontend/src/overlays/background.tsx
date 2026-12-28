@@ -38,12 +38,13 @@ import {
   type Watchers
 } from '../processes/store.js'
 import { chartNode } from '../processes/widgets/view.js'
+import { settingsFile } from '../settings.js'
 import { isBackgroundCall } from '../transcript/calls.js'
 import { commandLine, describeCommand, oneLine } from '../view/describe.js'
 import { clockSeconds, duration, relative } from '../view/format.js'
+import { shortPath } from '../view/tools/steps.js'
 import { type Fact, facts } from '../view/ui/facts.js'
 
-import { nativeOverlayKey } from './identity.js'
 import type { Overlay } from './overlay.js'
 import { countSummary, reportError, tickWhileOpen } from './sheet.js'
 
@@ -144,7 +145,10 @@ export function openBackground(host: BackgroundHost, at?: string | { tab: 'cron'
   }
 
   const handlers = Object.fromEntries(
-    Object.entries(SHEET_CLICKS).map(([id, action]) => [id, (ev: { value?: string }) => click(action(ev))])
+    Object.entries(SHEET_CLICKS).map(([id, action]) => [
+      id,
+      (ev: { value?: unknown }) => click(action(typeof ev.value === 'string' ? { value: ev.value } : {}))
+    ])
   )
 
   const overlay: Overlay = {
@@ -158,7 +162,7 @@ export function openBackground(host: BackgroundHost, at?: string | { tab: 'cron'
       release()
       releaseCron()
     },
-    node: id => sheetNode(Date.now(), id),
+    node: () => sheetNode(Date.now()),
     onKey: (k: Key) => {
       act(sheetKey(state, k, sheetFacts()))
 
@@ -166,8 +170,8 @@ export function openBackground(host: BackgroundHost, at?: string | { tab: 'cron'
     }
   }
 
-  function sheetNode(now: number, id: string): JSX.Element {
-    return state.tab === 'cron' ? cronNode(now, id) : processNode(now, id)
+  function sheetNode(now: number): JSX.Element {
+    return state.tab === 'cron' ? cronNode(now) : processNode(now)
   }
 
   const tabs = () => [
@@ -176,7 +180,7 @@ export function openBackground(host: BackgroundHost, at?: string | { tab: 'cron'
     { ...optional('count', host.cron.loaded ? host.cron.jobs().length : undefined), id: 'cron', label: 'Cron' }
   ]
 
-  function cronNode(now: number, id: string): JSX.Element {
+  function cronNode(now: number): JSX.Element {
     const jobs = host.cron.jobs()
     const own = ownJobs(host.transcript.calls('cronjob_manage'))
 
@@ -204,7 +208,7 @@ export function openBackground(host: BackgroundHost, at?: string | { tab: 'cron'
           { end: true, id: 'close', keys: ['esc'], label: 'Close' }
         ]}
         columns={columns}
-        key={nativeOverlayKey(id)}
+        key={KEY}
         {...optional('confirm', state.confirm === 'job' && j ? { act: 'confirm', label: 'Remove', text: `Remove ${j.name || j.job_id}? It will not run again.` } : undefined)}
         empty={
           host.cron.error
@@ -233,7 +237,7 @@ export function openBackground(host: BackgroundHost, at?: string | { tab: 'cron'
     )
   }
 
-  function processNode(now: number, id: string): JSX.Element {
+  function processNode(now: number): JSX.Element {
     const all = procs()
     const list = shownProcesses(state, all)
     const running = all.filter(isRunning).length
@@ -265,7 +269,7 @@ export function openBackground(host: BackgroundHost, at?: string | { tab: 'cron'
           { end: true, id: 'close', keys: ['esc'], label: expanded ? 'Back' : 'Close' }
         ]}
         columns={columns}
-        key={nativeOverlayKey(id)}
+        key={KEY}
         {...optional(
           'confirm',
           confirm === 'all'
@@ -420,12 +424,20 @@ function preview(p: BackgroundProcess, call: ToolCall | undefined, now: number):
       key="facts"
       role="omp.hub.kv"
     />,
-    // The chart once its rules are being written or drive it; a plain count of lines says nothing the output does not.
-    ...(p.chart && p.chart.state !== 'fallback' ? [<section head="Chart" key="chart">{chartNode(p.chart)}</section>] : []),
+    // The chart once its rules are being written or drive it; a plain count of lines says nothing
+    // the output does not, so without one the section says why there is none.
+    <section head="Chart" key="chart">
+      {p.chart && p.chart.state !== 'fallback' ? chartNode(p.chart) : <text key="why" role="hermes.chart.note" spans={[{ s: 'muted', t: chartNote(p) }]} wrap="word" />}
+    </section>,
     <section head="Output" key="output">
       {outputNodes(p)}
     </section>
   ]
+}
+
+/** Why `p` has no chart: the chart's own note, else charts are off, in this profile's settings file. */
+function chartNote(p: BackgroundProcess): string {
+  return p.chart ? (p.chart.note ?? 'No chart yet.') : `Charts are off (\`jobCharts: false\` in ${shortPath(settingsFile())}).`
 }
 
 /** The output in a box of `lines` that follows its end. */

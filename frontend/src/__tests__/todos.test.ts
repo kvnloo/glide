@@ -59,12 +59,19 @@ describe('todoPhases', () => {
 })
 
 describe('checklistNode', () => {
-  // Fork: a nested list stays one linear checklist, so duplicate ids and cycles keep every row (nestedTodos.test.ts).
-  it('draws a nested list as one checklist that keeps every item', () => {
+  it('draws one checklist per phase, so Tern heads no untitled phase', () => {
     const n = tree(checklistNode(LONG))
-    expect(n.k).toBe('checklist')
-    const list: unknown = n.p?.['phases']
-    expect(JSON.stringify(list).match(/"status":/g)).toHaveLength(LONG.length)
+    expect(n.k).toBe('col')
+    const phases = (c: NodeJson) => {
+      const list = c.p?.['phases']
+
+      return Array.isArray(list) ? list.length : 0
+    }
+    expect(n.c?.map(c => [c.k, phases(c)])).toEqual([
+      ['checklist', 1],
+      ['checklist', 1],
+      ['checklist', 1]
+    ])
   })
 
   it('draws a flat list as the one checklist it was', () => {

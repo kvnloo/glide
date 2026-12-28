@@ -295,52 +295,41 @@
     }
    },
    {
-    "k": "el",
+    "k": "row",
     "p": {
-     "tag": "button",
-     "aria": "Process starting: open in the Background sheet",
-     "class": "hermes-press",
      "actions": {
       "click": "open-process=proc_1",
       "menu": [
        "open-process=proc_1"
       ]
      },
+     "align": "center",
+     "gap": "xs",
+     "role": "omp.tool.process",
+     "title": "Open in the Background sheet (the shells pill opens it too)  ⌥J",
      "key": "process"
     },
     "c": [
      {
-      "k": "row",
+      "k": "icon",
       "p": {
-       "align": "center",
-       "gap": "xs",
-       "role": "omp.tool.process",
-       "title": "Open in the Background sheet  ⌥J",
-       "key": "face"
-      },
-      "c": [
-       {
-        "k": "icon",
-        "p": {
-         "name": "pending",
-         "tone": "muted",
-         "key": "state-icon"
+       "name": "pending",
+       "tone": "muted",
+       "key": "state-icon"
+      }
+     },
+     {
+      "k": "text",
+      "p": {
+       "spans": [
+        {
+         "s": "muted",
+         "t": "starting"
         }
-       },
-       {
-        "k": "text",
-        "p": {
-         "spans": [
-          {
-           "s": "muted",
-           "t": "starting"
-          }
-         ],
-         "wrap": "none",
-         "key": "state"
-        }
-       }
-      ]
+       ],
+       "wrap": "none",
+       "key": "state"
+      }
      }
     ]
    }
@@ -370,52 +359,41 @@
    },
    "c": [
     {
-     "k": "el",
+     "k": "row",
      "p": {
-      "tag": "button",
-      "aria": "Process starting: open in the Background sheet",
-      "class": "hermes-press",
       "actions": {
        "click": "open-process=proc_1",
        "menu": [
         "open-process=proc_1"
        ]
       },
+      "align": "center",
+      "gap": "xs",
+      "role": "omp.tool.process",
+      "title": "Open in the Background sheet (the shells pill opens it too)  ⌥J",
       "key": "process"
      },
      "c": [
       {
-       "k": "row",
+       "k": "icon",
        "p": {
-        "align": "center",
-        "gap": "xs",
-        "role": "omp.tool.process",
-        "title": "Open in the Background sheet  ⌥J",
-        "key": "face"
-       },
-       "c": [
-        {
-         "k": "icon",
-         "p": {
-          "name": "pending",
-          "tone": "muted",
-          "key": "state-icon"
+        "name": "pending",
+        "tone": "muted",
+        "key": "state-icon"
+       }
+      },
+      {
+       "k": "text",
+       "p": {
+        "spans": [
+         {
+          "s": "muted",
+          "t": "starting"
          }
-        },
-        {
-         "k": "text",
-         "p": {
-          "spans": [
-           {
-            "s": "muted",
-            "t": "starting"
-           }
-          ],
-          "wrap": "none",
-          "key": "state"
-         }
-        }
-       ]
+        ],
+        "wrap": "none",
+        "key": "state"
+       }
       }
      ]
     }
@@ -437,52 +415,41 @@
     }
    },
    {
-    "k": "el",
+    "k": "row",
     "p": {
-     "tag": "button",
-     "aria": "Process starting: open in the Background sheet",
-     "class": "hermes-press",
      "actions": {
       "click": "open-process=proc_2",
       "menu": [
        "open-process=proc_2"
       ]
      },
+     "align": "center",
+     "gap": "xs",
+     "role": "omp.tool.process",
+     "title": "Open in the Background sheet (the shells pill opens it too)  ⌥J",
      "key": "process"
     },
     "c": [
      {
-      "k": "row",
+      "k": "icon",
       "p": {
-       "align": "center",
-       "gap": "xs",
-       "role": "omp.tool.process",
-       "title": "Open in the Background sheet  ⌥J",
-       "key": "face"
-      },
-      "c": [
-       {
-        "k": "icon",
-        "p": {
-         "name": "pending",
-         "tone": "muted",
-         "key": "state-icon"
+       "name": "pending",
+       "tone": "muted",
+       "key": "state-icon"
+      }
+     },
+     {
+      "k": "text",
+      "p": {
+       "spans": [
+        {
+         "s": "muted",
+         "t": "starting"
         }
-       },
-       {
-        "k": "text",
-        "p": {
-         "spans": [
-          {
-           "s": "muted",
-           "t": "starting"
-          }
-         ],
-         "wrap": "none",
-         "key": "state"
-        }
-       }
-      ]
+       ],
+       "wrap": "none",
+       "key": "state"
+      }
      }
     ]
    }
@@ -512,52 +479,41 @@
    },
    "c": [
     {
-     "k": "el",
+     "k": "row",
      "p": {
-      "tag": "button",
-      "aria": "Process starting: open in the Background sheet",
-      "class": "hermes-press",
       "actions": {
        "click": "open-process=proc_2",
        "menu": [
         "open-process=proc_2"
        ]
       },
+      "align": "center",
+      "gap": "xs",
+      "role": "omp.tool.process",
+      "title": "Open in the Background sheet (the shells pill opens it too)  ⌥J",
       "key": "process"
      },
      "c": [
       {
-       "k": "row",
+       "k": "icon",
        "p": {
-        "align": "center",
-        "gap": "xs",
-        "role": "omp.tool.process",
-        "title": "Open in the Background sheet  ⌥J",
-        "key": "face"
-       },
-       "c": [
-        {
-         "k": "icon",
-         "p": {
-          "name": "pending",
-          "tone": "muted",
-          "key": "state-icon"
+        "name": "pending",
+        "tone": "muted",
+        "key": "state-icon"
+       }
+      },
+      {
+       "k": "text",
+       "p": {
+        "spans": [
+         {
+          "s": "muted",
+          "t": "starting"
          }
-        },
-        {
-         "k": "text",
-         "p": {
-          "spans": [
-           {
-            "s": "muted",
-            "t": "starting"
-           }
-          ],
-          "wrap": "none",
-          "key": "state"
-         }
-        }
-       ]
+        ],
+        "wrap": "none",
+        "key": "state"
+       }
       }
      ]
     }
@@ -979,7 +935,7 @@
     "collapsible": true,
     "frame": "inline",
     "meta": [
-     "2 matches · 1 file shown · in lab"
+     "2 matches · 1 file · in lab"
     ],
     "name": "grep",
     "status": "done",
@@ -2719,9 +2675,9 @@
     "collapsible": true,
     "name": "task",
     "status": "running",
-    "target": "2 agents",
+    "target": "2 background agents",
     "targetKind": "text",
-    "title": "Task",
+    "title": "Launched",
     "key": "f46"
    },
    "c": [
@@ -2809,7 +2765,9 @@
    {
     "k": "row",
     "p": {
-     "role": "omp.tool.answer.off",
+     "align": "start",
+     "gap": "sm",
+     "role": "hermes.ask.choice",
      "key": "q0.o0"
     },
     "c": [
@@ -2822,7 +2780,7 @@
          "t": "·"
         }
        ],
-       "key": "c"
+       "key": "mark"
       }
      },
      {
@@ -2830,9 +2788,11 @@
       "p": {
        "spans": [
         {
+         "s": "muted",
          "t": "a"
         }
        ],
+       "wrap": "word",
        "key": "t"
       }
      }
@@ -2841,20 +2801,18 @@
    {
     "k": "row",
     "p": {
-     "role": "omp.tool.answer",
+     "align": "start",
+     "gap": "sm",
+     "role": "hermes.ask.choice.on",
      "key": "q0.o1"
     },
     "c": [
      {
-      "k": "text",
+      "k": "icon",
       "p": {
-       "spans": [
-        {
-         "s": "success",
-         "t": "✓"
-        }
-       ],
-       "key": "c"
+       "name": "check",
+       "tone": "success",
+       "key": "mark"
       }
      },
      {
@@ -2865,6 +2823,7 @@
          "t": "b"
         }
        ],
+       "wrap": "word",
        "key": "t"
       }
      }
@@ -2875,10 +2834,23 @@
   "node": {
    "k": "tool",
    "p": {
+    "collapsed": true,
     "collapsible": true,
     "name": "ask",
     "status": "done",
-    "target": "Pick?",
+    "target": [
+     {
+      "t": "Pick?"
+     },
+     {
+      "s": "dim",
+      "t": "  →  "
+     },
+     {
+      "s": "success",
+      "t": "b"
+     }
+    ],
     "targetKind": "text",
     "title": "Ask",
     "took": 1200,
@@ -2888,7 +2860,9 @@
     {
      "k": "row",
      "p": {
-      "role": "omp.tool.answer.off",
+      "align": "start",
+      "gap": "sm",
+      "role": "hermes.ask.choice",
       "key": "q0.o0"
      },
      "c": [
@@ -2901,7 +2875,7 @@
           "t": "·"
          }
         ],
-        "key": "c"
+        "key": "mark"
        }
       },
       {
@@ -2909,9 +2883,11 @@
        "p": {
         "spans": [
          {
+          "s": "muted",
           "t": "a"
          }
         ],
+        "wrap": "word",
         "key": "t"
        }
       }
@@ -2920,20 +2896,18 @@
     {
      "k": "row",
      "p": {
-      "role": "omp.tool.answer",
+      "align": "start",
+      "gap": "sm",
+      "role": "hermes.ask.choice.on",
       "key": "q0.o1"
      },
      "c": [
       {
-       "k": "text",
+       "k": "icon",
        "p": {
-        "spans": [
-         {
-          "s": "success",
-          "t": "✓"
-         }
-        ],
-        "key": "c"
+        "name": "check",
+        "tone": "success",
+        "key": "mark"
        }
       },
       {
@@ -2944,6 +2918,7 @@
           "t": "b"
          }
         ],
+        "wrap": "word",
         "key": "t"
        }
       }
@@ -2957,26 +2932,47 @@
    {
     "k": "md",
     "p": {
+     "role": "hermes.ask.question",
      "key": "q0",
      "text": "One?"
     }
    },
    {
-    "k": "text",
+    "k": "row",
     "p": {
-     "role": "omp.tool.notice",
-     "spans": [
-      {
-       "s": "muted",
-       "t": "No answer"
-      }
-     ],
+     "align": "start",
+     "gap": "sm",
+     "role": "hermes.ask.verdict",
      "key": "q0.none"
-    }
+    },
+    "c": [
+     {
+      "k": "icon",
+      "p": {
+       "name": "minus",
+       "tone": "muted",
+       "key": "icon"
+      }
+     },
+     {
+      "k": "text",
+      "p": {
+       "spans": [
+        {
+         "s": "muted",
+         "t": "No answer"
+        }
+       ],
+       "wrap": "word",
+       "key": "t"
+      }
+     }
+    ]
    },
    {
     "k": "md",
     "p": {
+     "role": "hermes.ask.question",
      "key": "q1",
      "text": "Two?"
     }
@@ -2984,7 +2980,9 @@
    {
     "k": "row",
     "p": {
-     "role": "omp.tool.answer.off",
+     "align": "start",
+     "gap": "sm",
+     "role": "hermes.ask.choice",
      "key": "q1.o0"
     },
     "c": [
@@ -2997,7 +2995,7 @@
          "t": "·"
         }
        ],
-       "key": "c"
+       "key": "mark"
       }
      },
      {
@@ -3005,36 +3003,78 @@
       "p": {
        "spans": [
         {
+         "s": "muted",
          "t": "x"
         }
        ],
+       "wrap": "word",
        "key": "t"
       }
      }
     ]
    },
    {
-    "k": "text",
+    "k": "row",
     "p": {
-     "role": "omp.tool.notice",
-     "spans": [
-      {
-       "s": "muted",
-       "t": "Skipped"
-      }
-     ],
+     "align": "start",
+     "gap": "sm",
+     "role": "hermes.ask.verdict",
      "key": "q1.none"
-    }
+    },
+    "c": [
+     {
+      "k": "icon",
+      "p": {
+       "name": "minus",
+       "tone": "muted",
+       "key": "icon"
+      }
+     },
+     {
+      "k": "text",
+      "p": {
+       "spans": [
+        {
+         "s": "muted",
+         "t": "Skipped"
+        }
+       ],
+       "wrap": "word",
+       "key": "t"
+      }
+     }
+    ]
    }
   ],
   "name": "clarify",
   "node": {
    "k": "tool",
    "p": {
+    "collapsed": true,
     "collapsible": true,
     "name": "ask",
     "status": "done",
-    "target": "2 questions",
+    "target": [
+     {
+      "t": "2 questions"
+     },
+     {
+      "s": "dim",
+      "t": "  →  "
+     },
+     {
+      "s": "muted",
+      "t": "No answer"
+     },
+     {
+      "s": "dim",
+      "t": " · "
+     },
+     {
+      "s": "muted",
+      "t": "Skipped"
+     }
+    ],
     "targetKind": "text",
     "title": "Ask",
     "took": 1200,
@@ -3044,26 +3084,47 @@
     {
      "k": "md",
      "p": {
+      "role": "hermes.ask.question",
       "key": "q0",
       "text": "One?"
      }
     },
     {
-     "k": "text",
+     "k": "row",
      "p": {
-      "role": "omp.tool.notice",
-      "spans": [
-       {
-        "s": "muted",
-        "t": "No answer"
-       }
-      ],
+      "align": "start",
+      "gap": "sm",
+      "role": "hermes.ask.verdict",
       "key": "q0.none"
-     }
+     },
+     "c": [
+      {
+       "k": "icon",
+       "p": {
+        "name": "minus",
+        "tone": "muted",
+        "key": "icon"
+       }
+      },
+      {
+       "k": "text",
+       "p": {
+        "spans": [
+         {
+          "s": "muted",
+          "t": "No answer"
+         }
+        ],
+        "wrap": "word",
+        "key": "t"
+       }
+      }
+     ]
     },
     {
      "k": "md",
      "p": {
+      "role": "hermes.ask.question",
       "key": "q1",
       "text": "Two?"
      }
@@ -3071,7 +3132,9 @@
     {
      "k": "row",
      "p": {
-      "role": "omp.tool.answer.off",
+      "align": "start",
+      "gap": "sm",
+      "role": "hermes.ask.choice",
       "key": "q1.o0"
      },
      "c": [
@@ -3084,7 +3147,7 @@
           "t": "·"
          }
         ],
-        "key": "c"
+        "key": "mark"
        }
       },
       {
@@ -3092,26 +3155,47 @@
        "p": {
         "spans": [
          {
+          "s": "muted",
           "t": "x"
          }
         ],
+        "wrap": "word",
         "key": "t"
        }
       }
      ]
     },
     {
-     "k": "text",
+     "k": "row",
      "p": {
-      "role": "omp.tool.notice",
-      "spans": [
-       {
-        "s": "muted",
-        "t": "Skipped"
-       }
-      ],
+      "align": "start",
+      "gap": "sm",
+      "role": "hermes.ask.verdict",
       "key": "q1.none"
-     }
+     },
+     "c": [
+      {
+       "k": "icon",
+       "p": {
+        "name": "minus",
+        "tone": "muted",
+        "key": "icon"
+       }
+      },
+      {
+       "k": "text",
+       "p": {
+        "spans": [
+         {
+          "s": "muted",
+          "t": "Skipped"
+         }
+        ],
+        "wrap": "word",
+        "key": "t"
+       }
+      }
+     ]
     }
    ]
   }

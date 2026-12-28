@@ -9,24 +9,54 @@
 
 import type { JSX } from '@stencil-hq/tern'
 
-import { artifactCard } from '../../artifacts/card.js'
-import { type FileContext, NO_FILE_CONTEXT } from '../../artifacts/links.js'
 import { optional } from '../../core/assert.js'
-import type { MediaDelivery } from '../../media-delivery.js'
 import type { ToolCall } from '../../model.js'
 import { tookMs } from '../../transcript/calls.js'
 import { duration } from '../format.js'
 import { age } from '../time.js'
-import type { LspLinkContext } from './lsp-links.js'
 
-import { toolMediaNode } from './media.js'
-import { browserFocusButton, type BrowserFocus } from './cards/browser.js'
 import { type ErrorReader, withView } from './registry.js'
 import type { CallView } from './types.js'
 
+const DYNAMIC_TOOLS: ReadonlySet<string> = new Set(['clarify', 'delegate_task', 'manage_connections', 'process_manage'])
+
+interface CachedToolNode {
+  outcome: ToolCall['outcome']
+  image: ToolCall['image']
+  todos: ToolCall['todos']
+  node: JSX.Element
+}
+
+interface CachedToolDetail {
+  outcome: ToolCall['outcome']
+  image: ToolCall['image']
+  todos: ToolCall['todos']
+  detail: JSX.Element[]
+}
+
+const toolNodeCache = new WeakMap<ToolCall, CachedToolNode>()
+const toolDetailCache = new WeakMap<ToolCall, CachedToolDetail>()
+
+function isStaticCompleted(call: ToolCall): boolean {
+  return call.outcome.kind !== 'running' && !call.process && !call.subagents && !call.connect && !DYNAMIC_TOOLS.has(call.name)
+}
+
 /** The `tool` node of one call; the generic card when its view throws. */
-export function toolNode(call: ToolCall, now: number, context?: LspLinkContext, focusBrowser?: BrowserFocus, media?: MediaDelivery, links: FileContext = NO_FILE_CONTEXT): JSX.Element {
-  return withView(call, (view, whyFailed) => drawTool(call, view, whyFailed, now, context, focusBrowser, media, links))
+export function toolNode(call: ToolCall, now: number): JSX.Element {
+  if (isStaticCompleted(call)) {
+    const cached = toolNodeCache.get(call)
+
+    if (cached && cached.outcome === call.outcome && cached.image === call.image && cached.todos === call.todos) {
+      return cached.node
+    }
+
+    const node = withView(call, (view, whyFailed) => drawTool(call, view, whyFailed, now))
+    toolNodeCache.set(call, { image: call.image, node, outcome: call.outcome, todos: call.todos })
+
+    return node
+  }
+
+  return withView(call, (view, whyFailed) => drawTool(call, view, whyFailed, now))
 }
 
 /**
@@ -34,29 +64,35 @@ export function toolNode(call: ToolCall, now: number, context?: LspLinkContext, 
  * and its output, a diff, a file), and why it failed or stopped; the generic card's body when
  * its view throws.
  */
-export function toolDetail(call: ToolCall, now: number, context?: LspLinkContext, focusBrowser?: BrowserFocus, media?: MediaDelivery, links: FileContext = NO_FILE_CONTEXT): JSX.Element[] {
-  return withView(call, (view, whyFailed) => drawDetail(call, view, whyFailed, now, context, focusBrowser, media, links))
+export function toolDetail(call: ToolCall, now: number): JSX.Element[] {
+  if (isStaticCompleted(call)) {
+    const cached = toolDetailCache.get(call)
+
+    if (cached && cached.outcome === call.outcome && cached.image === call.image && cached.todos === call.todos) {
+      return cached.detail
+    }
+
+    const detail = withView(call, (view, whyFailed) => drawDetail(call, view, whyFailed, now))
+    toolDetailCache.set(call, { detail, image: call.image, outcome: call.outcome, todos: call.todos })
+
+    return detail
+  }
+
+  return withView(call, (view, whyFailed) => drawDetail(call, view, whyFailed, now))
 }
 
 /** The `tool` node of `call` as `view` draws it. */
-function drawTool(call: ToolCall, view: CallView, whyFailed: ErrorReader, now: number, context?: LspLinkContext, focusBrowser?: BrowserFocus, media?: MediaDelivery, links: FileContext = NO_FILE_CONTEXT): JSX.Element {
+function drawTool(call: ToolCall, view: CallView, whyFailed: ErrorReader, now: number): JSX.Element {
   const solo = view.replaces(now)
 
   if (solo) {
     return solo
   }
 
-  const card = artifactCard(call, view.card(now, context, media), links)
+  const card = view.card(now)
   const status = card.status ?? call.outcome.kind
   const running = status === 'running'
-  const native = toolMediaNode(call, media)
-  const body = [...(native ? [native] : []), ...card.body]
-  const focus = card.name === 'browser' ? browserFocusButton(call, focusBrowser) : undefined
-
-  if (focus) {
-    body.push(focus)
-  }
-
+  const body = [...card.body]
   const error = call.outcome.kind === 'error' ? whyFailed(call) : undefined
 
   if (call.outcome.kind === 'cancelled') {
@@ -71,11 +107,10 @@ function drawTool(call: ToolCall, view: CallView, whyFailed: ErrorReader, now: n
 
   // A failure with output unfolds to show it (omp's failed bash); one without
   // says why in the head (omp's failed read).
-  const collapsed = call.outcome.kind === 'error' || native ? false : card.folded
+  const collapsed = call.outcome.kind === 'error' ? false : card.folded
 
   // boundary: Tern's ToolProps has no `lang` yet (an upstream ask), so it rides in one unchecked spread.
   const lang = { lang: card.lang }
-  const link = card.href ? { href: card.href } : {}
 
   return (
     <tool
@@ -87,7 +122,6 @@ function drawTool(call: ToolCall, view: CallView, whyFailed: ErrorReader, now: n
       {...optional('exit', !running && call.outcome.kind !== 'cancelled' ? view.exit() : undefined)}
       {...optional('frame', card.frame === 'inline' && (running || !body.length || !card.framedWithBody) ? 'inline' : undefined)}
       {...lang}
-      {...link}
       {...optional('meta', card.meta?.length ? card.meta : undefined)}
       name={card.name}
       {...optional('note', call.outcome.kind === 'cancelled' ? 'cancelled' : error && !card.body.length ? error : undefined)}
@@ -105,16 +139,9 @@ function drawTool(call: ToolCall, view: CallView, whyFailed: ErrorReader, now: n
 }
 
 /** What `call`'s step opens to, as `view` draws it. */
-function drawDetail(call: ToolCall, view: CallView, whyFailed: ErrorReader, now: number, context?: LspLinkContext, focusBrowser?: BrowserFocus, media?: MediaDelivery, links: FileContext = NO_FILE_CONTEXT): JSX.Element[] {
-  const card = artifactCard(call, view.card(now, context, media), links)
-  const native = toolMediaNode(call, media)
-  const body = [...(native ? [native] : []), ...card.body]
-  const focus = card.name === 'browser' ? browserFocusButton(call, focusBrowser) : undefined
-
-  if (focus) {
-    body.push(focus)
-  }
-
+function drawDetail(call: ToolCall, view: CallView, whyFailed: ErrorReader, now: number): JSX.Element[] {
+  const card = view.card(now)
+  const body = [...card.body]
   // What the card's head held and its body lacks (a short command).
   const prefix = view.detailPrefix()
 

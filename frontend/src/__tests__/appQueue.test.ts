@@ -7,8 +7,7 @@ import { given, key, must, type Reply } from './fakes.js'
 vi.mock('@hermes/shared/prompt-history', () => ({ append: () => undefined, load: () => [] }))
 
 beforeEach(() => {
-  delete process.env['HERMES_TERN_QUERY']
-  delete process.env['HERMES_TERN_IMAGE']
+  delete process.env['HERMES_TERN_LAUNCH']
 })
 
 afterEach(() => {
@@ -65,7 +64,7 @@ describe('App: Enter while a turn runs (busy_input_mode)', () => {
     expect(submit).toMatchObject({ attachments: [{ path: '/uploads/1.png' }], queued: true, session_id: 's1', text: 'next one' })
     expect(app.stores.queue.held).toEqual([])
     expect(users(app)).toEqual([])
-    expect(queuedRows()).toEqual([{ actions: ['edit'], text: 'next one ↵ 📎 1 image' }])
+    expect(queuedRows()).toEqual([{ actions: ['edit'], note: 'has images: waits for this turn', text: 'next one ↵ 📎 1 image' }])
 
     const row = { admission_id: 'a1', input_id: must(submit)['submission_id'], status: 'queued', user: 'next one' }
     emit('event', { payload: { pending_submissions: [row] }, session_id: 's1', type: 'session.info' })
@@ -180,7 +179,7 @@ describe('App: Enter while a turn runs (busy_input_mode)', () => {
     expect(sent('prompt.cancel')).toHaveLength(1)
   })
 
-  it('steer: injects the prompt into the turn; a refused correction keeps the draft', async () => {
+  it('steer: injects the prompt into the turn; a refused steer is queued instead', async () => {
     let steer = { status: 'queued' }
     const { app, emit, press, sent, type } = setup({
       ...session('steer'),
@@ -203,14 +202,12 @@ describe('App: Enter while a turn runs (busy_input_mode)', () => {
     steer = { status: 'rejected' }
     await type('then this')
     await press(key('enter'))
-    await vi.waitFor(() => expect(sent('session.steer')).toHaveLength(2))
-    expect(sent('prompt.submit')).toEqual([])
-    expect(app.stores.composer.text).toBe('then this')
-    expect(app.transcript.entries.at(-1)).toMatchObject({ kind: 'notice', text: expect.stringContaining('rejected') })
+    await vi.waitFor(() => expect(sent('prompt.submit')).toHaveLength(1))
+    expect(sent('prompt.submit')[0]).toMatchObject({ queued: true, text: 'then this' })
   })
 
-  it('legacy interrupt preference does not silently redirect; explicit busy input queues', async () => {
-    const { app, emit, press, sent, type } = setup({ ...session('interrupt'), 'prompt.submit': () => ({ admission_id: 'a1', status: 'queued' }) })
+  it('interrupt: redirects the turn with the prompt (session.redirect)', async () => {
+    const { app, emit, press, sent, type } = setup({ ...session('interrupt'), 'session.redirect': () => ({ status: 'redirected' }) })
     emit('event', { payload: {}, type: 'gateway.ready' })
     await vi.waitFor(() => expect(sent('config.get')).toContainEqual({ key: 'busy', session_id: 's1' }))
     await settle()
@@ -218,9 +215,9 @@ describe('App: Enter while a turn runs (busy_input_mode)', () => {
 
     await type('no, use rust')
     await press(key('enter'))
-    await vi.waitFor(() => expect(sent('prompt.submit')).toHaveLength(1))
-    expect(sent('prompt.submit')[0]).toMatchObject({ queued: true, session_id: 's1', text: 'no, use rust' })
-    expect(sent('session.redirect')).toEqual([])
+    await vi.waitFor(() => expect(sent('session.redirect')).toHaveLength(1))
+    expect(sent('session.redirect')[0]).toEqual({ execution_generation: 7, session_id: 's1', text: 'no, use rust' })
+    expect(sent('prompt.submit')).toEqual([])
   })
 
   it('/queue queues behind the turn whatever the mode says', async () => {

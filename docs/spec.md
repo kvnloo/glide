@@ -16,7 +16,7 @@ prove it.
   the gateway's JSON-RPC methods and events and opens none of Hermes' files. The Python half uses
   the plugin context and the imports on Hermes' published plugin list. Data the gateway does not
   serve is a gap to report to Hermes, not a file to read. No `HERMES_*` variables for settings: the plugin keeps its own in
-  `<home>/glide/settings.json`.
+  `<home>/hermes-tern/settings.json`.
 - **Tern draws.** Prefer Tern's elements and roles (omp's vocabulary) over hand-drawn layout, so
   Tern's chat styles, themes and motion apply.
 - **Ship small.** One feature per branch in `~/github/hermes-tern-subagents`; PR to `main`,
@@ -88,9 +88,11 @@ Sid wants to watch a subagent the way he watches the main chat, and to talk to i
 
 - `/new [title]`: `session.create`. `/branch`, `/fork [title]`: `session.mutate` operation
   `branch` (the view follows the child).
-- `/resume`: one sheet with live sessions first, then stored ones from this folder, then the
-  rest; search, a preview of the conversation, delete with confirm, a "new session" row that
-  takes a first prompt. `/resume <id|title>` resolves directly.
+- `/resume`: one sheet with two tabs, this folder (asked of the gateway by folder) and all
+  folders. Each lists live sessions and stored ones, 200 at a time: more load as the selection
+  nears the end. Search ranks the loaded rows at once and asks the gateway for every stored title
+  and id. A preview of the conversation, delete with confirm. `/resume <id|title>` resolves
+  directly.
 - `/title`.
 - Check: each command works in the lab against the shared gateway.
 

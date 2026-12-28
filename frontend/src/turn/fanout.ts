@@ -7,13 +7,11 @@ import type { Agents } from '../agents/store.js'
 import type { Sidebar } from '../chrome/sidebar.js'
 import { CONNECT_TOOL } from '../connections/cards.js'
 import type { ConnectWatcher } from '../connections/watcher.js'
-import type { Controls } from '../controls/store.js'
 import { toolCallId } from '../core/ids.js'
-import { LINK_TOOLS } from '../github/links.js'
-import type { PullRequests } from '../github/store.js'
+import { LINK_TOOLS } from '../prs/links.js'
+import type { LinkedPrs } from '../prs/linked.js'
 import type { ToolCall } from '../model.js'
 import type { Processes } from '../processes/store.js'
-import { CONTROL_TOOL } from '../tools/control.js'
 import type { Compactions } from '../transcript/compactions.js'
 import type { Transcript } from '../transcript/store.js'
 
@@ -26,27 +24,20 @@ const CHANGES_FILES = ['patch', 'terminal', 'write_file', 'execute_code']
 export interface ToolFanout {
   readonly transcript: Pick<Transcript, 'call' | 'calls'>
   readonly agents: Pick<Agents, 'scan'>
-  readonly prs: Pick<PullRequests, 'onCall'>
+  readonly prs: Pick<LinkedPrs, 'onCall'>
   readonly sidebar: Pick<Sidebar, 'poke'>
   readonly connect: Pick<ConnectWatcher, 'watch'>
-  readonly controls: Pick<Controls, 'show'>
   readonly processes: Pick<Processes, 'poke'>
   /** Has the call's image (a URL's) fetched; its card shows it once it lands. */
   showImage(call: ToolCall | undefined): void
-  /** Opens completed 3D outputs in native blocks, never replayed history. */
-  showArtifacts(call: ToolCall | undefined): void
-  /** A God's Eye View answer as its card, with the real app's globe at the answer's view. */
-  showGev?(call: ToolCall | undefined): void
 }
 
 /**
  * After the transcript folded a tool.complete: its image, the delegation's agents, the PRs it
- * linked, the sidebar, the connect cards, a control's sheet and the background processes, in that order.
+ * linked, the sidebar, the connect cards and the background processes, in that order.
  */
 export function afterToolComplete(p: Pick<ToolCompletePayload, 'name' | 'tool_id'>, cx: ToolFanout) {
   cx.showImage(cx.transcript.call(toolCallId(p.tool_id)))
-  cx.showArtifacts(cx.transcript.call(toolCallId(p.tool_id)))
-  cx.showGev?.(cx.transcript.call(toolCallId(p.tool_id)))
   // A dispatched delegation: its agents' rows start following the owner.
   cx.agents.scan()
 
@@ -66,11 +57,6 @@ export function afterToolComplete(p: Pick<ToolCompletePayload, 'name' | 'tool_id
     cx.connect.watch()
   }
 
-  if (p.name === CONTROL_TOOL) {
-    // Its sheet opens now; the answer goes as the user's next message.
-    cx.controls.show(cx.transcript.call(toolCallId(p.tool_id)))
-  }
-
   if (p.name === 'terminal') {
     // Maybe a background start: its card's live line begins now, not at the next idle poll.
     cx.processes.poke()
@@ -81,7 +67,6 @@ export function afterToolComplete(p: Pick<ToolCompletePayload, 'name' | 'tool_id
 export interface MessageFanout {
   readonly transcript: Pick<Transcript, 'complete'> & { readonly compactions: Pick<Compactions, 'uncompact'> }
   readonly activity: Pick<Activity, 'endBusy' | 'endCompaction'>
-  readonly prs: Pick<PullRequests, 'poke'>
   readonly sidebar: Pick<Sidebar, 'poke'>
   /** Gives the compactions seen here their summaries from the store. */
   summarize(): void
@@ -93,7 +78,7 @@ export interface MessageFanout {
 
 /**
  * A message.complete that ends the turn: the transcript folds it, the working line ends, its
- * figures are checked, any compaction ends, the queue drains, and the PRs and the sidebar read again, in that order.
+ * figures are checked, any compaction ends, the queue drains, and the sidebar reads again, in that order.
  */
 export function afterMessageComplete(p: MessageCompletePayload, cx: MessageFanout) {
   cx.transcript.complete(p)
@@ -104,7 +89,6 @@ export function afterMessageComplete(p: MessageCompletePayload, cx: MessageFanou
   cx.transcript.compactions.uncompact('running')
   cx.summarize()
   cx.drain()
-  // The turn may have pushed a branch, opened a PR or changed files.
-  cx.prs.poke()
+  // The turn may have changed files.
   cx.sidebar.poke()
 }

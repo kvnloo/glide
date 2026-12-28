@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { CHECK_METHOD, CHECKED_EVENT, FigureAsk, type FigureGateway, figures, fixPrompt, gatewayFigureCheck } from '../figures.js'
-import { entryId } from '../core/ids.js'
-import type { TurnEntry } from '../model.js'
 import { replyParts } from '../replyParts.js'
-import { entryNode, type TranscriptContext } from '../view/transcript.js'
-
-import { tree } from './fakes.js'
 
 describe('figures', () => {
   it('finds mermaid and svg fences, numbered per language, and skips ones inside another fence or left open', () => {
@@ -170,39 +165,5 @@ describe('replyParts', () => {
 
   it('leaves text without media alone', () => {
     expect(replyParts('plain $x$ and `code`')).toEqual([{ kind: 'md', text: 'plain $x$ and `code`' }])
-  })
-})
-
-// The fork shows a media line as Tern's viewer only where Tern opens the gateway's files: the pane on
-// the gateway's host, and Tern taking `media` nodes. Elsewhere the line stays text, as before.
-describe('media lines in a reply', () => {
-  const drawn = (text: string, links: TranscriptContext['links']) =>
-    JSON.stringify(tree(entryNode({
-      blocks: [{ id: entryId('x'), kind: 'text', text }],
-      end: { endedAt: 11, status: 'done' },
-      id: entryId('t'),
-      kind: 'turn',
-      rev: 0,
-      startedAt: 10
-    } satisfies TurnEntry, 'main.t', { copy: () => undefined, ...(links ? { links } : {}), now: 12, welcome: { version: '' } })))
-  const here = { cwd: '/work', hostLocal: true, media: true }
-
-  it('draws a local viewable file as a media node, relative paths against the session folder', () => {
-    const out = drawn('Here:\nMEDIA:/tmp/plot.png\nMEDIA:out/chart.svg\nDone.', here)
-    expect(out).toContain('"k":"media"')
-    expect(out).toContain('"path":"/tmp/plot.png"')
-    expect(out).toContain('"path":"/work/out/chart.svg"')
-    expect(out).toContain('hermes.reply.parts')
-  })
-
-  it('keeps the line as text on a remote host, without native media, or for a file Tern does not show', () => {
-    for (const links of [{ ...here, hostLocal: false }, { ...here, media: false }, undefined]) {
-      const out = drawn('Here:\nMEDIA:/tmp/plot.png', links)
-      expect(out).not.toContain('"k":"media"')
-      expect(out).toContain('MEDIA:/tmp/plot.png')
-    }
-    const odd = drawn('Here:\nMEDIA:/tmp/notes.xyz\nMEDIA:https://example.com/a.png', here)
-    expect(odd).not.toContain('"k":"media"')
-    expect(odd).toContain('MEDIA:/tmp/notes.xyz')
   })
 })

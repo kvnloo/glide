@@ -18,9 +18,9 @@ export function ternPane(env: NodeJS.ProcessEnv = process.env): Record<string, s
 }
 
 /** The plugin's methods (viewers.py). */
-export const VIEWER_SET = 'plugin.glide.viewer.set'
-export const VIEWER_CLEAR = 'plugin.glide.viewer.clear'
-export const VIEWER_SHOWN = 'plugin.glide.viewer.shown'
+export const VIEWER_SET = 'plugin.hermes-tern.viewer.set'
+export const VIEWER_CLEAR = 'plugin.hermes-tern.viewer.clear'
+export const VIEWER_SHOWN = 'plugin.hermes-tern.viewer.shown'
 
 /** How long quitting waits for its `viewer.clear` (a dead pane counts for nothing anyway: its pid is checked). */
 const CLEAR_WAIT_MS = 300
@@ -56,15 +56,7 @@ export class Viewer {
       return
     }
 
-    let timer: NodeJS.Timeout | undefined
-    try {
-      await Promise.race([
-        this.#call(VIEWER_CLEAR, { ...target(ref), pid: this.#pid }),
-        new Promise<void>(resolve => { timer = setTimeout(resolve, CLEAR_WAIT_MS) })
-      ])
-    } finally {
-      clearTimeout(timer)
-    }
+    await Promise.race([this.#call(VIEWER_CLEAR, { ...target(ref), pid: this.#pid }), new Promise(r => setTimeout(r, CLEAR_WAIT_MS))])
   }
 
   /** Whether a live pane shows conversation `id`; false when the gateway cannot say. */

@@ -5,31 +5,20 @@
 
 import { homedir } from 'node:os'
 
-import type { JSX } from '@stencil-hq/tern'
+import { type JSX, node } from '@stencil-hq/tern'
 
-import { displayMarkdown, type FileContext } from '../artifacts/links.js'
 import { liveOpen } from '../connections/live.js'
 import { optional } from '../core/assert.js'
-import type { MediaDelivery } from '../media-delivery.js'
-import { mediaNode } from '../tern-media.js'
-import type { SessionIds } from '../core/ids.js'
 import type { Block, Compaction, Entry, NoticeEntry, TurnEntry, UserAttachment, UserEntry } from '../model.js'
-import { localMediaPath, mediaFamily } from '../read-media.js'
 import { replyParts } from '../replyParts.js'
+import { isAsk } from '../transcript/calls.js'
 import { steerState } from '../transcript/messages.js'
-import type { EuiCards } from '../eui/cards.js'
-import type { TableCharts } from '../transcript/tableCharts.js'
 import { answerText, turnEndedAt } from '../transcript/turns.js'
 
-import { euiCardNode } from './euiCard.js'
 import { duration } from './format.js'
-import { attachmentImagePath, imagePreviewNode } from './media.js'
 import { slashBody } from './slash.js'
 import { age, compact } from './time.js'
-import type { BrowserFocus } from './tools/cards/browser.js'
-import type { LspLinkContext } from './tools/lsp-links.js'
 import { toolNode } from './tools/shell.js'
-import { pressable } from './ui/button.js'
 import { foldSection, headedCard } from './ui/fold.js'
 import { shimmerText } from './ui/live.js'
 import { type WelcomeContext, welcomeNode } from './welcome.js'
@@ -38,43 +27,19 @@ import { parts, pieces } from './workLogModel.js'
 
 /** What entry views need from the app. */
 export interface TranscriptContext {
-  /** Presentation-only, session-scoped Markdown table charts. */
-  charts?: TableCharts
-  /** Demo fences plus separately registered, session-owned host panels. */
-  eui?: EuiCards
   now: number
-  /** Negotiated Tern clock preference; older hosts default to 24-hour time. */
-  hour12?: boolean
-  /** Supplied by live frames; omitted by historical consumers of the view helper. */
-  links?: FileContext
-  /** SDK actions bound to the session instance that rendered this entry. */
-  focusBrowser?: BrowserFocus | undefined
-  /** The exact instance whose SDK handlers are cached with this entry. */
-  browserSource?: Pick<SessionIds, 'live'> | undefined
   welcome: WelcomeContext
-  /** File-host evidence from the current frame, never a replayed tool result. */
-  lspContext?: LspLinkContext
   /** Copies a prompt's or an answer's text; `id` is its entry id. */
   copy(text: string, id: string): void
   /** The entry copied a moment ago, whose copy button shows a check. */
   copied?: string | undefined
-  /** Optional for isolated render fixtures; App supplies its current delivery service. */
-  media?: MediaDelivery
-  mediaRev?: string
 }
 
 const kNode = Symbol('tsp.node')
 
-/** Release a cold entry's JSX and handler closures without changing Hermes history. */
-export function forgetEntryNode(entry: Entry): void {
-  const holder: object = entry
-  const built: Built = holder
-  delete built[kNode]
-}
-
 /** An entry carrying its last built node and the revision it was built at. */
 interface Built {
-  [kNode]?: { rev: string; browserSource?: Pick<SessionIds, 'live'> | undefined; node: JSX.Element }
+  [kNode]?: { rev: string; node: JSX.Element }
 }
 
 /**
@@ -90,17 +55,15 @@ export function entryNode(e: Entry, id: string, cx: TranscriptContext): JSX.Elem
   // Entries are plain objects; the symbol slot rides on them (weak type: widen first).
   const holder: object = e
   const built: Built = holder
-  // Authority is presentation state: a cached local href must not survive a host/cwd switch.
-  const rev = JSON.stringify([e.kind === 'turn' || e.kind === 'compaction' ? e.rev : 0,
-    cx.copied === e.id, e.kind === 'user' ? (cx.hour12 ?? false) : null, cx.lspContext?.hostLocal === true, cx.lspContext?.cwd ?? '', cx.charts?.revision ?? 0, cx.eui?.revision ?? 0, cx.mediaRev ?? '', cx.links?.cwd ?? '', cx.links?.hostLocal ?? false, cx.links?.media ?? false])
+  const rev = `${e.kind === 'turn' || e.kind === 'compaction' ? e.rev : 0}${cx.copied === e.id ? '+copied' : ''}`
   const cached = built[kNode]
 
-  if (cached?.rev === rev && cached.browserSource === cx.browserSource) {
+  if (cached?.rev === rev) {
     return cached.node
   }
 
   const node = buildEntry(e, id, cx)
-  built[kNode] = { browserSource: cx.browserSource, node, rev }
+  built[kNode] = { node, rev }
 
   return node
 }
@@ -119,15 +82,12 @@ function buildEntry(e: Exclude<Entry, { kind: 'welcome' }>, id: string, cx: Tran
     case 'compaction':
       return compactionNode(e.compaction, e.id, id, cx.now)
 
-    case 'panel': {
-      const hosted = cx.eui?.hostView(e)
-      if (hosted && cx.eui) return <col key={e.id} role="eui.host-panel">{euiCardNode(id + '.host', hosted, cx.eui)}</col>
+    case 'panel':
       return (
         <card collapsible head={[{ s: 'strong', t: e.title }]} key={e.id} role="omp.custom" tone="neutral">
           {slashBody(e)}
         </card>
       )
-    }
   }
 }
 
@@ -140,12 +100,12 @@ function userNode(e: UserEntry, cx: TranscriptContext): JSX.Element {
         <text
           key="time"
           role="omp.user.time"
-          spans={[{ s: 'dim mono', t: at.toLocaleTimeString([], { hour: '2-digit', hour12: cx.hour12 ?? false, minute: '2-digit' }) }]}
-          title={at.toLocaleString([], { hour12: cx.hour12 ?? false })}
+          spans={[{ s: 'dim mono', t: at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]}
+          title={at.toLocaleString()}
         />
         {copyButton(e.text, e.id, 'omp.user.tool', 'Copy message', cx)}
       </row>
-      {e.attachments?.length ? attachmentsRow(e.attachments, cx) : null}
+      {e.attachments?.length ? attachmentsRow(e.attachments) : null}
       {e.text ? <md key="body">{e.text}</md> : null}
     </card>
   )
@@ -155,34 +115,25 @@ function userNode(e: UserEntry, cx: TranscriptContext): JSX.Element {
  * A prompt's attachments over its words, as omp's bubble shows them: each image a thumbnail
  * (a click opens Tern's lightbox, which steps through the others), a file or a gone image a chip.
  */
-function attachmentsRow(list: readonly UserAttachment[], cx: TranscriptContext): JSX.Element {
+function attachmentsRow(list: readonly UserAttachment[]): JSX.Element {
   return (
     <row align="start" gap="sm" key="images" role="omp.user.images" wrap>
-      {list.map((a, i) => {
-        const path = a.source && 'blob' in a.source ? undefined
-          : a.refPath ?? (a.source && 'path' in a.source ? a.source.path : undefined)
-        const remote = a.kind === 'image' && path && cx.media && !cx.media.context().local
-          ? attachmentImagePath(path, cx.media)
-          : undefined
-
-        return remote && cx.media ? imagePreviewNode(remote, cx.media, a.name, `a${i}`)
-          : a.source && ('blob' in a.source || !cx.media || cx.media.context().local) ? (
-            <image alt={a.name} key={`a${i}`} title={a.name} {...a.source} />
-          ) : (
+      {list.map((a, i) =>
+        a.source ? (
+          <image alt={a.name} key={`a${i}`} title={a.name} {...a.source} />
+        ) : (
           <row
             align="center"
             gap="xs"
             key={`a${i}`}
             role="hermes.user.attachment"
-            title={a.kind === 'image'
-              ? `${a.name} (${cx.media && !cx.media.context().local ? 'remote preview unavailable' : 'the file is gone'})`
-              : a.name}
+            title={a.kind === 'image' ? `${a.name} (the file is gone)` : a.name}
           >
             <icon key="i" name={a.kind === 'image' ? 'image' : 'file'} />
             <text key="t" text={a.name} truncate="middle" wrap="none" />
           </row>
         )
-      })}
+      )}
     </row>
   )
 }
@@ -216,14 +167,17 @@ function turnNode(turn: TurnEntry, id: string, cx: TranscriptContext): JSX.Eleme
     )
   }
 
-  const last = pieces(turn.blocks).at(-1)
+  // A line of background work that ended meanwhile is not the turn's newest step.
+  const last = pieces(turn.blocks).findLast(p => p.kind !== 'block' || p.block.kind !== 'event')
 
   // t3code: once the newest step failed, its group stops shining and "Thinking" carries the turn.
   // A running compaction is its own live line.
   const compacting = last?.kind === 'block' && last.block.kind === 'compaction' && last.block.compaction.state.status === 'running'
-
-  // A connect card the tool waits on is waiting on the user, not on the model.
-  const asking = last?.kind === 'block' && last.block.kind === 'tool' && liveOpen(last.block.call.connect)
+  // A clarify card or a connect card the tool waits on is waiting on the user, not on the model.
+  const asking =
+    last?.kind === 'block' &&
+    last.block.kind === 'tool' &&
+    ((isAsk(last.block.call) && last.block.call.outcome.kind === 'running') || liveOpen(last.block.call.connect))
 
   if (live && !compacting && !asking && (!last || (last.kind === 'block' && last.block.kind !== 'text') || (last.kind === 'work' && latestFailed(last.items)))) {
     children.push(thinkingRow())
@@ -284,29 +238,22 @@ function pieceNodes(turn: TurnEntry, blocks: readonly Block[], parent: string, c
   const live = turn.end.status === 'live'
   const ps = pieces(blocks, turn.blocks)
   const lastText = blocks.findLast(b => b.kind === 'text')
+  // The live line is the last group, past the lines of background work that ended meanwhile.
+  const tail = ps.findLastIndex(p => p.kind !== 'block' || p.block.kind !== 'event')
 
   return ps.map((p, i) => {
     if (p.kind === 'work') {
-      return workNode(p.items, parent, live && i === ps.length - 1 && !latestFailed(p.items), cx.now, cx.lspContext, cx.focusBrowser, cx.media, cx.links)
+      return workNode(p.items, parent, live && i === tail && !latestFailed(p.items), cx.now)
     }
 
     const b = p.block
 
     switch (b.kind) {
-      case 'text': {
-        const cards = cx.eui?.split(b.text, `${parent}.${b.id}`)
-
-        if (cx.eui && cards && cards.some(c => c.kind !== 'md')) {
-          return euiAnswerNode(b.id, cards, cx.eui)
-        }
-
-        const shown = (text: string) => (live ? text : displayMarkdown(cx.charts?.markdown(text, turn.end.status === 'done') ?? text, cx.links?.hostLocal ? cx.links.cwd : ''))
-
-        return textNodes(b.id, b.text, live && b === lastText, shown, cx.links)
-      }
+      case 'text':
+        return textNodes(b.id, b.text, live && b === lastText)
 
       case 'tool':
-        return toolNode(b.call, cx.now, cx.lspContext, cx.focusBrowser, cx.media, cx.links)
+        return toolNode(b.call, cx.now)
 
       case 'steer':
         return steerNode(b, steerState(turn, turn.blocks.indexOf(b)))
@@ -314,47 +261,23 @@ function pieceNodes(turn: TurnEntry, blocks: readonly Block[], parent: string, c
       case 'compaction':
         return compactionNode(b.compaction, b.id, `${parent}.${b.id}`, cx.now)
 
+      case 'event':
+        return eventNode(b)
+
       case 'thinking':
         return null
     }
   })
 }
 
-/**
- * A text block: its Markdown, with each media line (`MEDIA:/path`, replyParts.ts) as Tern's viewer
- * for that file. Only where Tern opens the gateway's files (the pane runs on the gateway's host and
- * Tern takes `media` nodes) and the path is a local file of a kind Tern shows; elsewhere the line
- * stays text, as before.
- */
-function textNodes(id: string, text: string, streaming: boolean, shown: (md: string) => string, links: FileContext | undefined): JSX.Element {
-  const viewable = (path: string) => {
-    const local = links?.hostLocal && links.media ? localMediaPath(path.replace(/^~(?=\/)/, homedir()), links.cwd) : undefined
-
-    return local && mediaFamily(local) ? local : undefined
-  }
-  // A media line Tern cannot show here goes back into the Markdown around it.
-  const parts: ({ kind: 'md'; text: string } | { kind: 'media'; path: string })[] = []
-
-  for (const part of links?.hostLocal && links.media ? replyParts(text, streaming) : [{ kind: 'md' as const, text }]) {
-    const path = part.kind === 'media' ? viewable(part.path) : undefined
-    const prev = parts.at(-1)
-
-    if (path) {
-      parts.push({ kind: 'media', path })
-    } else {
-      const md = part.kind === 'md' ? part.text : `MEDIA:${part.path}`
-      if (prev?.kind === 'md') {
-        prev.text = `${prev.text}\n${md}`
-      } else {
-        parts.push({ kind: 'md', text: md })
-      }
-    }
-  }
+/** A text block: its Markdown, with each media line (`MEDIA:/path`) as Tern's viewer for that file. */
+function textNodes(id: string, text: string, streaming: boolean): JSX.Element {
+  const parts = replyParts(text, streaming)
 
   if (parts.length === 1 && parts[0]?.kind === 'md') {
     return (
       <md key={id} {...optional('stream', streaming || undefined)}>
-        {shown(text)}
+        {text}
       </md>
     )
   }
@@ -365,10 +288,10 @@ function textNodes(id: string, text: string, streaming: boolean, shown: (md: str
       {parts.map((p, i) =>
         p.kind === 'md' ? (
           <md key={`md${i}`} {...optional('stream', (streaming && i === parts.length - 1) || undefined)}>
-            {shown(p.text)}
+            {p.text}
           </md>
         ) : (
-          mediaNode({ path: p.path }, `media${i}`)
+          node('media', { key: `media${i}`, path: p.path.replace(/^~(?=\/)/, homedir()) })
         )
       )}
     </col>
@@ -402,9 +325,14 @@ function steerNode(b: Extract<Block, { kind: 'steer' }>, state: keyof typeof STE
 function copyButton(text: string, id: string, role: string, title: string, cx: TranscriptContext): JSX.Element {
   const copied = cx.copied === id
 
-  return pressable(
-    { key: 'copy', name: copied ? 'Copied' : title, onClick: () => cx.copy(text, id) },
-    <icon key="face" name={copied ? 'check' : 'copy'} role={role} title={copied ? 'Copied' : title} />
+  return (
+    <icon
+      key="copy"
+      name={copied ? 'check' : 'copy'}
+      onClick={() => cx.copy(text, id)}
+      role={role}
+      title={copied ? 'Copied' : title}
+    />
   )
 }
 
@@ -494,21 +422,20 @@ function compactionNode(c: Compaction, key: string, id: string, now: number): JS
   })
 }
 
+/** Background work that ended during the turn: a dim line, its icon toned by how it ended. */
+function eventNode(b: Extract<Block, { kind: 'event' }>): JSX.Element {
+  const icon = b.tone === 'success' ? 'done' : b.tone === 'error' ? 'failed' : b.tone === 'warning' ? 'aborted' : 'info'
+
+  return (
+    <row align="center" gap="xs" key={b.id} role="hermes.event">
+      <icon key="icon" name={icon} tone={b.tone === 'info' ? 'muted' : b.tone} />
+      <text key="text" spans={[{ s: 'dim', t: b.text }]} wrap="word" />
+    </row>
+  )
+}
+
 function noticeNode(e: NoticeEntry): JSX.Element {
   const tone = e.tone === 'info' ? 'muted' : e.tone
 
   return <text key={e.id} role={`omp.notice.${e.tone}`} spans={[{ s: tone, t: e.text }]} wrap="word" />
-}
-
-/** An answer with `ephemeral-ui` fences: its Markdown around each card, in order. */
-function euiAnswerNode(id: string, parts: ReturnType<EuiCards['split']>, eui: EuiCards): JSX.Element {
-  return (
-    <col key={id} role="eui.answer">
-      {parts.map((p, i) => p.kind === 'card'
-        ? euiCardNode(p.key, eui.view(p.key, p.spec), eui)
-        : p.kind === 'bad'
-          ? <col key={`bad${i}`} role="eui.card.invalid"><text key="e" role="eui.error" text={`ephemeral-ui card not drawn: ${p.error}`} /><md key="src">{p.text}</md></col>
-          : <md key={`md${i}`}>{p.text}</md>)}
-    </col>
-  )
 }

@@ -1,6 +1,10 @@
 // Images on the shared gateway ride on `prompt.submit` as `{path, mime}` attachments the owner can
 // read. `image.attach_bytes` uploads the bytes and answers with that path, for a local owner and a
-// remote one alike. Format sniffing follows Hermes' ui-tui/src/lib/imageAttachments.ts.
+// remote one alike. Size cap and format sniffing follow Hermes' ui-tui/src/lib/imageAttachments.ts.
+import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { extname, resolve } from 'node:path'
+
 import type { GatewayClient } from '@hermes/shared/gateway-client'
 
 import { rpc } from '../wire/rpc.js'
@@ -9,6 +13,8 @@ export interface Attachment {
   path: string
   mime: string
 }
+
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024
 
 export function imageFormat(bytes: Buffer): { mime: string; ext: string } | null {
   if (bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
@@ -83,27 +89,38 @@ export function imageSize(bytes: Buffer): { w: number; h: number } | undefined {
   return undefined
 }
 
-/** Share optional plugin staging across every byte upload path on the gateway. */
-export async function stageImageBytes(gw: Pick<GatewayClient, 'request'>, params: { session_id: string; filename: string; content_base64: string }) {
-  const sid = params.session_id
-  // Plugin staging keeps an original caller-bound lease. If the
-  // optional method is absent, preserve core image.attach_bytes byte-for-byte.
-  let namespaced = false
+/**
+ * Uploads the image at `raw` (relative to `cwd`, `~` expanded) for session `sid`. The bytes come
+ * back too: the composer's thumbnail shows them (a clipboard image's file is gone right after).
+ */
+export async function uploadImage(
+  gw: Pick<GatewayClient, 'request'>,
+  sid: string,
+  raw: string,
+  cwd: string
+): Promise<Attachment & { bytes: Buffer }> {
+  const path = resolve(cwd, raw.replace(/^~(?=$|\/)/, homedir()))
+  const bytes = await readFile(path)
 
-  try {
-    const caps = await gw.request<{ plugin_methods?: unknown }>('gateway.capabilities', {
-      session_id: sid
-    })
-
-    namespaced = Array.isArray(caps?.plugin_methods) &&
-      caps.plugin_methods.includes('glide.media.attach_bytes')
-  } catch {
-    // An older gateway may not implement capabilities. Original staging still works.
+  if (bytes.length > MAX_IMAGE_BYTES) {
+    throw new Error('the image is larger than 20 MB')
   }
 
-  const r = namespaced
-    ? await gw.request<{ path?: string }>('glide.media.attach_bytes', params)
-    : await rpc(gw, 'image.attach_bytes', params)
+  const format = imageFormat(bytes)
 
-  return r
+  if (!format) {
+    throw new Error(`${extname(path) || 'this file'} is not a PNG, JPEG, GIF or WebP image`)
+  }
+
+  const r = await rpc(gw, 'image.attach_bytes', {
+    session_id: sid,
+    filename: `image${format.ext}`,
+    content_base64: bytes.toString('base64')
+  })
+
+  if (!r?.path) {
+    throw new Error('the gateway did not store the image')
+  }
+
+  return { bytes, mime: format.mime, path: r.path }
 }

@@ -7,18 +7,16 @@
 import type { GatewayClient } from '@hermes/shared/gateway-client'
 
 import { type LiveSessionId, newInputId } from '../core/ids.js'
-import type { Image } from '../draft/attachments.js'
 import type { SessionTicket } from '../session/state.js'
 import type { Transcript } from '../transcript/store.js'
 import { rpc } from '../wire/rpc.js'
 
 import type { Activity } from './activity.js'
 import { redirectTurn, steerTurn } from './control.js'
-import { EXPANDING_LABEL, expand, type Expanded, type ExpandOptions, hasCommands } from './expand.js'
+import { EXPANDING_LABEL, expand, type Expanded, hasCommands } from './expand.js'
 import { IMAGE_ONLY_PROMPT, type Prompt, shownText, userImages } from './prompt.js'
 import type { PromptQueue } from './queue.js'
 import type { BusyMode } from './serverQueue.js'
-import { submitFailureNotice } from './submitOutcome.js'
 
 /** What the gates read: the shown session's state when a prompt arrives. */
 export interface GateState {
@@ -106,8 +104,6 @@ export interface RouterHost {
   readonly gw: Pick<GatewayClient, 'request'>
   readonly activity: Activity
   readonly queue: PromptQueue
-  /** Exact ref/live/stored ownership, checked again at the send boundary. */
-  ownsImages(sid: LiveSessionId, images: readonly Image[]): boolean
   readonly transcript: Pick<Transcript, 'notice' | 'steer' | 'user'>
   /** The session's state, for the gates. */
   gates(): GateState
@@ -131,19 +127,6 @@ export class PromptRouter {
 
   constructor(host: RouterHost) {
     this.#host = host
-  }
-
-  /** Refuse the whole prompt, not a silent text-only downgrade, if even one image is stale. */
-  allowImages(sid: LiveSessionId, prompt: Prompt): boolean {
-    if (!prompt.images.length || this.#host.ownsImages(sid, prompt.images)) return true
-
-    this.#host.transcript.notice(
-      'Not sent: an image belongs to another session. Your text and any still-owned images are back in the composer.',
-      'warning'
-    )
-    this.#host.restore(prompt)
-    this.#host.changed()
-    return false
   }
 
   /**
@@ -176,7 +159,18 @@ export class PromptRouter {
     const ticket = host.ticket()
     const { sid } = ticket
 
-    if (!sid || mode === 'queue' || prompt.images.length) {
+    if (!sid || mode === 'queue') {
+      return this.behind(prompt)
+    }
+
+    // A steer and a redirect carry text only: the images would be dropped, so the prompt waits for
+    // its own turn, and the pane says so rather than queueing it silently.
+    if (prompt.images.length) {
+      host.transcript.notice(
+        `Images cannot join a running turn (a ${mode === 'steer' ? 'steer' : 'redirect'} carries text only), so this prompt waits for the turn to end. Esc Esc stops the turn to send it now.`,
+        'info'
+      )
+
       return this.behind(prompt)
     }
 
@@ -193,7 +187,7 @@ export class PromptRouter {
     }
 
     if (r.ok) {
-      host.transcript.steer(shownText(prompt))
+      host.transcript.steer(shownText(prompt), Date.now(), { redirect: mode !== 'steer' })
     } else {
       if (r.error) {
         host.transcript.notice(`${mode === 'steer' ? 'Steer' : 'Redirect'} failed: ${r.error}. Queued instead.`, 'warning')
@@ -230,12 +224,8 @@ export class PromptRouter {
   }
 
   /** `prompt` with its `{!cmd}`s run (a typed prompt's); undefined when one failed (the prompt is back in the composer). */
-  async expanded(sid: LiveSessionId, prompt: Prompt, options: ExpandOptions = {}): Promise<Expanded | undefined> {
-    // In the shared gateway's queue this is the last awaited step before its RPC serialization.
-    if (!this.allowImages(sid, prompt)) return undefined
-    const ready = await expand(this.#host, sid, prompt, options)
-    if (ready && !this.allowImages(sid, prompt)) return undefined
-    return ready
+  expanded(sid: LiveSessionId, prompt: Prompt): Promise<Expanded | undefined> {
+    return expand(this.#host, sid, prompt)
   }
 
   /**
@@ -256,12 +246,6 @@ export class PromptRouter {
     }
 
     const { sid } = gate
-
-    // Includes prompts taken from A while a switch was pending and drained into B.
-    if (!this.allowImages(sid, prompt)) {
-      host.queue.drain()
-      return
-    }
 
     if (prompt.kind === 'typed' && hasCommands(prompt)) {
       // The expansion counts as busy: the working line says so, and nothing else is sent meanwhile.
@@ -296,7 +280,6 @@ export class PromptRouter {
     // Its bubble is up: the gateway's queued → started for it owes none.
     host.queue.server.shown(submission)
     const row = host.activity.startBusy('Working…')
-    const ticket = host.ticket()
     host.changed()
     // The shared gateway admits a prompt by its submission id (a retry with the same id is one turn).
     rpc(host.gw, 'prompt.submit', {
@@ -305,12 +288,12 @@ export class PromptRouter {
       text,
       ...(queued ? { queued } : {}),
       ...(attachments.length ? { attachments } : {})
-    }).catch((error: unknown) => {
-      // Never re-sent: only the gateway's refusal proves it was not admitted, and a timeout may come
-      // after it was. The text returns to its own session only (submitOutcome.ts). Once its turn
-      // started (message.start took the row), the row is the turn's and stays.
+    }).catch((error: Error) => {
+      // Back to the composer, not re-sent: a timeout may come after the gateway admitted it. Once
+      // its turn started (message.start took the row), the row is the turn's and stays.
+      host.transcript.notice(`Not sent: ${error.message}. Your message is back in the composer.`, 'error')
       host.activity.endBusy(row)
-      host.queue.returnFailed(ticket, prompt, submitFailureNotice(error, 'sent'))
+      host.restore(prompt)
       host.queue.drain()
       host.changed()
     })

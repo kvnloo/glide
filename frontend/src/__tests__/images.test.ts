@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { NodeJson } from '@stencil-hq/tern'
 import { describe, expect, it, vi } from 'vitest'
 
-import { entryId, liveSessionId, storedSessionId, toolCallId } from '../core/ids.js'
+import { entryId, toolCallId } from '../core/ids.js'
 import { Attachments, type AttachmentsHost, type ClipboardReader, type Image } from '../draft/attachments.js'
 import { extractClipboardImage, type Runner, withClipboardImage } from '../hermes/clipboardImage.js'
 import type { HermesCommand } from '../hermes/connect.js'
@@ -13,7 +13,6 @@ import { imageSize } from '../hermes/images.js'
 import { localSource, Media, shownImage } from '../media.js'
 import type { ToolCall, TurnEntry, UserEntry } from '../model.js'
 import { promptAttachments, splitPrompt } from '../transcript/promptRefs.js'
-import { SessionState } from '../session/state.js'
 import { Transcript } from '../transcript/store.js'
 import { imageChip } from '../view/dock.js'
 import { toolNode } from '../view/tools/shell.js'
@@ -25,7 +24,7 @@ import { FakeGateway, must, tree } from './fakes.js'
 const all = (n: NodeJson): NodeJson[] => [n, ...(n.c ?? []).flatMap(all)]
 const images = (n: NodeJson) => all(n).filter(x => x.k === 'image')
 
-const dir = mkdtempSync(join(tmpdir(), 'glide-images-'))
+const dir = mkdtempSync(join(tmpdir(), 'hermes-tern-images-'))
 const PNG = Buffer.concat([
   Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]),
   Buffer.from('IHDR'),
@@ -101,8 +100,8 @@ describe('splitPrompt: what a stored prompt carried', () => {
     )
 
     expect(list).toEqual([
-      { kind: 'image', name: 'a.png', refPath: '/h/a.png', source: { path: '/h/a.png' } },
-      { kind: 'image', name: 'gone.png', refPath: '/h/gone.png' },
+      { kind: 'image', name: 'a.png', source: { path: '/h/a.png' } },
+      { kind: 'image', name: 'gone.png' },
       { kind: 'file', name: 'notes.md' },
       { kind: 'image', name: 's.png', source: { path: '/h/d/s.png' } }
     ])
@@ -119,8 +118,8 @@ describe('a resumed prompt with images', () => {
 
     expect(user.text).toBe('ion see any new host.')
     expect(user.attachments).toEqual([
-      { kind: 'image', name: 'clip_1.png', refPath: shot, source: { path: shot } },
-      { kind: 'image', name: 'clip_2.png', refPath: '/nowhere/clip_2.png' }
+      { kind: 'image', name: 'clip_1.png', source: { path: shot } },
+      { kind: 'image', name: 'clip_2.png' }
     ])
 
     const n = tree(entryNode(user, `main.${user.id}`, cx))
@@ -252,9 +251,9 @@ describe('image cards', () => {
     expect(pieces(blocks).map(p => p.kind)).toEqual(['work', 'block', 'block'])
     expect([...(foldOf(turn)?.hidden ?? [])]).toEqual(['b1'])
 
-    // A failed image call stays visible even when it has no image to show.
+    // A failed one has no image to keep in view.
     const failed: ToolCall = { ...img, outcome: { duration: 0, kind: 'error' } }
-    expect(foldOf({ ...turn, blocks: [{ call: failed, id: entryId('b2'), kind: 'tool' }, must(blocks[2])] })?.hidden.has('b2')).not.toBe(true)
+    expect(foldOf({ ...turn, blocks: [{ call: failed, id: entryId('b2'), kind: 'tool' }, must(blocks[2])] })?.hidden.has('b2')).toBe(true)
   })
 })
 
@@ -265,12 +264,11 @@ describe('the composer chip of an attached image', () => {
 
     expect(n).toMatchObject({ k: 'card', p: { head: [{ t: 'pasted image 1' }], role: 'omp.composer.chip' } })
     expect(n.p?.['actions']).toBeUndefined()
-    expect(n.c?.map(c => c.k)).toEqual(['image', 'text', 'el'])
+    expect(n.c?.map(c => c.k)).toEqual(['image', 'text', 'icon'])
     // No click of its own on the thumbnail: Tern opens it in its lightbox.
     expect(n.c?.[0]?.p).toMatchObject({ blob: 'b1' })
     expect(n.c?.[0]?.p?.['actions']).toBeUndefined()
-    expect(n.c?.[2]).toMatchObject({ k: 'el', p: { actions: { click: 'click' }, aria: 'Remove pasted image 1', role: 'hermes.composer.remove', tag: 'button' } })
-    expect(n.c?.[2]?.c?.[0]?.p).toMatchObject({ name: 'x' })
+    expect(n.c?.[2]?.p).toMatchObject({ actions: { click: 'click' }, name: 'x', role: 'hermes.composer.remove' })
   })
 
   it('says it is attaching while the image is read and uploaded, and can be removed meanwhile', () => {
@@ -310,7 +308,7 @@ describe('imageSize', () => {
 })
 
 /** The Hermes command the launcher hands the pane. */
-const HERMES: HermesCommand = { argv: ['python', '-m', 'hermes_cli.main'], env: {} }
+const HERMES: HermesCommand = ['hermes']
 
 /** A clipboard read as on Linux, with `runner` in `hermes clipboard image`'s place. */
 const clipboardOf = (runner: Runner): ClipboardReader => use =>
@@ -334,8 +332,6 @@ function attachments({ blob, clipboard = clipboardOf(holding), head, sid = 's1',
   gw.handlers.set('image.attach_bytes', () => ({ path: `/uploads/${++uploads}.png` }))
   const notes: { text: string; tone: string | undefined }[] = []
   const changed = vi.fn()
-  const state = new SessionState(changed)
-  state.ref = { live: sid === null ? null : liveSessionId(sid), stored: sid === null ? null : storedSessionId('stored-' + sid) }
 
   const host: AttachmentsHost = {
     attachToHead: image => {
@@ -349,46 +345,13 @@ function attachments({ blob, clipboard = clipboardOf(holding), head, sid = 's1',
     gw: gw.client,
     launchCwd: dir,
     note: (text, tone) => void notes.push({ text, tone }),
-    owner: () => state.ref
+    sid: () => sid
   }
 
   return { a: new Attachments(host, { clipboard, ...(startup ? { startup } : {}) }), changed, gw, notes }
 }
 
 describe('Attachments: the draft\'s images', () => {
-  it('uses the namespaced staged-bytes path only when the canonical gateway advertises it', async () => {
-    const { a, gw } = attachments()
-    gw.handlers.set('gateway.capabilities', () => ({
-      plugin_methods: ['glide.media.attach_bytes']
-    }))
-    gw.handlers.set('glide.media.attach_bytes', () => ({
-      path: '/uploads/attested.png'
-    }))
-    await a.fromPath(shot)
-    expect(gw.sent('gateway.capabilities')).toEqual([{ session_id: 's1' }])
-    expect(gw.sent('glide.media.attach_bytes')).toEqual([
-      expect.objectContaining({ filename: 'image.png', session_id: 's1' })
-    ])
-    expect(gw.sent('image.attach_bytes')).toEqual([])
-    expect(a.items[0]?.path).toBe('/uploads/attested.png')
-  })
-
-  it('preserves original upload when the plugin capability read fails or does not advertise staged bytes', async () => {
-    const older = attachments()
-    older.gw.handlers.set('gateway.capabilities', () => {
-      throw new Error('not implemented')
-    })
-    await older.a.fromPath(shot)
-    expect(older.gw.sent('image.attach_bytes')).toHaveLength(1)
-    expect(older.gw.sent('glide.media.attach_bytes')).toEqual([])
-
-    const unadvertised = attachments()
-    await unadvertised.a.fromPath(shot)
-    expect(unadvertised.gw.sent('gateway.capabilities')).toEqual([{ session_id: 's1' }])
-    expect(unadvertised.gw.sent('image.attach_bytes')).toHaveLength(1)
-    expect(unadvertised.gw.sent('glide.media.attach_bytes')).toEqual([])
-  })
-
   it('an empty paste reads the clipboard\'s image and uploads it, with its size and thumbnail', async () => {
     const { a, gw } = attachments({ blob: 'b1' })
 
@@ -538,31 +501,5 @@ describe('Attachments: the launcher\'s startup image', () => {
 
     expect(notes).toEqual([{ text: expect.stringMatching(/^Could not attach .*gone\.png: ENOENT/), tone: 'warning' }])
     expect(a.awaitingStartup).toBe(false)
-  })
-})
-
-describe('Media image fetches', () => {
-  const shown = (image: string): ToolCall => call('image_generate', {}, { result: { image, success: true } })
-  const turn = (c: ToolCall): TurnEntry => ({ blocks: [{ call: c, id: entryId('b'), kind: 'tool' }], end: { endedAt: 9, status: 'done' }, id: entryId('t'), kind: 'turn', rev: 0, startedAt: 0 })
-
-  it('uses the guarded fetch by default: a metadata URL never loads', async () => {
-    const media = new Media({ blob: () => 'b' })
-    await expect(media.load('http://169.254.169.254/latest/meta-data/x.png')).resolves.toBeNull()
-    expect(localSource('http://169.254.169.254/x.png')).toBeUndefined()
-  })
-
-  it('does not fetch remote images while replaying history', async () => {
-    const fetcher = vi.fn(() => Promise.resolve(new Response(PNG)))
-    const media = new Media({ blob: () => 'b' }, fetcher)
-    const replayed = shown('https://cdn.test/cat.png')
-    const done = vi.fn()
-    media.showAll([turn(replayed)], done)
-    await Promise.resolve()
-    expect(fetcher).not.toHaveBeenCalled()
-    expect(done).not.toHaveBeenCalled()
-    // A data URL carries its own bytes: replay still shows it.
-    const inline = shown(`data:image/png;base64,${PNG.toString('base64')}`)
-    media.showAll([turn(inline)], done)
-    await vi.waitFor(() => expect(inline.image).toEqual({ blob: 'b' }))
   })
 })

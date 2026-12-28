@@ -1,11 +1,9 @@
 // The session sidebar (⌥S, `/sidebar`): Tern's aside, a `prefs` sheet docked at the pane's right
 // edge that narrows the chat beside it. It shows where the session works: the branch and how far it
 // is from its upstream, the session's pull requests, and the changed files. It takes no keys; the
-// composer keeps them. A PR opens in the PR aside (in its place); a file opens the Changes sheet on its diff.
+// composer keeps them. A PR opens beside the chat in Tern's `prs` plugin; a file opens the Changes sheet on its diff.
 
 import type { JSX, PrefsRow } from '@stencil-hq/tern'
-
-import type { PageMount } from '../glideui/pages.js'
 
 import type { ChatPorts } from '../app/ports.js'
 import { copyToClipboard } from '../clipboard.js'
@@ -16,28 +14,20 @@ import { Flash } from '../core/flash.js'
 import { type LiveSessionId, prKey } from '../core/ids.js'
 import { Poller } from '../core/poller.js'
 import { type GitState, gitState } from '../git/status.js'
-import { checksState } from '../github/pullRequest.js'
 import { type ChangesHost, openChanges } from '../overlays/changes.js'
-import { openPullRequests, type PullRequestsSheetHost, stateLabel } from '../overlays/pullRequests.js'
 
 /** What the session sidebar reaches of the app. */
-export type SidebarHost = Pick<ChatPorts, 'changed' | 'prs' | 'session'> & ChangesHost & PullRequestsSheetHost
+export type SidebarHost = Pick<ChatPorts, 'changed' | 'openPrs' | 'prs' | 'session'> & ChangesHost
 
 const POLL_MS = 5000
 /** The sheet's actions: its close, and each row button's `act`. */
-const ACTS = ['close', 'page', 'copy-branch', 'open-pr', 'diff', 'all-files', 'open-page'] as const
+const ACTS = ['close', 'page', 'copy-branch', 'open-pr', 'diff', 'all-files'] as const
 /** The sidebar lists this many changed files; the Changes sheet has them all. */
 const MAX_FILES = 40
-
-interface SidebarPages {
-  list(): readonly PageMount[]
-  open(id: string): void
-}
 
 export class Sidebar {
   readonly #host: SidebarHost
   readonly #read: (cwd: string) => Promise<GitState | undefined>
-  readonly #pages: SidebarPages | undefined
   #open = false
   #state: GitState | undefined
   #cwd: string | null = null
@@ -51,10 +41,9 @@ export class Sidebar {
   readonly #copied = new Flash<true>(() => this.#host.changed())
 
   /** `read`: how a folder's git state is read (tests hold it). */
-  constructor(host: SidebarHost, read: (cwd: string) => Promise<GitState | undefined> = gitState, pages?: SidebarPages) {
+  constructor(host: SidebarHost, read: (cwd: string) => Promise<GitState | undefined> = gitState) {
     this.#host = host
     this.#read = read
-    this.#pages = pages
   }
 
   get open(): boolean {
@@ -139,22 +128,12 @@ export class Sidebar {
       : [{ disabled: this.#cwd ? 'This folder is not in a git repository.' : 'The session has no folder yet.', id: 'branch', label: 'No git' }]
 
     const prRows: PrefsRow[] = prs.length
-      ? prs.map(e => ({
+      ? prs.map(ref => ({
           control: { act: 'open-pr', k: 'action', label: 'Open' },
-          hint: e.pr
-            ? [
-                stateLabel(e.pr),
-                e.pr.checks.length ? `checks ${checksState(e.pr.checks)}` : '',
-                e.source === 'branch' ? 'this branch' : e.source === 'stack' ? 'stack layer' : ''
-              ]
-                .filter(Boolean)
-                .join(' · ')
-            : (e.error ?? 'Reading GitHub…'),
-          id: `pr:${prKey(e.ref)}`,
-          label: `#${e.ref.number} ${e.pr?.title ?? e.ref.repository}`,
-          ...optional('warning', e.pr?.state === 'open' && e.pr.mergeable === 'conflicting' ? 'Conflicts with its base branch' : undefined)
+          id: `pr:${prKey(ref)}`,
+          label: `#${ref.number} ${ref.repository}`
         }))
-      : [{ disabled: 'Hermes links each PR it opens; the branch’s PR shows here too.', id: 'no-prs', label: 'None yet' }]
+      : [{ disabled: 'Hermes links each PR it opens.', id: 'no-prs', label: 'None yet' }]
 
     const fileRows: PrefsRow[] = files.length
       ? files.slice(0, MAX_FILES).map(f => ({
@@ -167,11 +146,6 @@ export class Sidebar {
         ? [{ disabled: 'Nothing changed since the last commit.', id: 'no-files', label: 'Clean' }]
         : []
 
-    const pages = this.#pages?.list() ?? []
-    const pageRows: PrefsRow[] = pages.length ? pages.map(p => ({
-      id: `page:${p.id}`, label: p.title, control: { k: 'action', act: 'open-page', label: 'Open' }
-    })) : [{ id: 'no-pages', label: 'None yet', disabled: 'Apps opened with glide_page_open appear here.' }]
-
     return (
       <prefs
         key="sidebar"
@@ -180,7 +154,6 @@ export class Sidebar {
         page="session"
         pages={[{ icon: 'branch', id: 'session', label: 'Session' }]}
         sections={[
-          { id: 'pages', rows: pageRows, title: 'Pages' },
           { id: 'branch', rows: branchRows, title: 'Branch' },
           { id: 'prs', rows: prRows, title: `Pull requests${prs.length ? ` · ${prs.length}` : ''}` },
           ...(fileRows.length
@@ -223,12 +196,8 @@ export class Sidebar {
 
         return
 
-      case 'open-page':
-        if (row.startsWith('page:')) this.#pages?.open(row.slice(5))
-        return
-
       case 'open-pr':
-        return openPullRequests(this.#host, this.#host.prs.keyOf(row.replace(/^pr:/, '')))
+        return this.#host.openPrs(this.#host.prs.entries().find(ref => `pr:${prKey(ref)}` === row))
 
       case 'diff':
         return openChanges(this.#host, row.replace(/^file:/, ''))

@@ -85,8 +85,8 @@ export function fixPrompt(failed: readonly FigureFailure[]): string {
 }
 
 /** The plugin RPC method that starts a check, and the session event that answers it (figure_check.py). */
-export const CHECK_METHOD = 'plugin.glide.figures.check'
-export const CHECKED_EVENT = 'plugin.glide.figures.checked'
+export const CHECK_METHOD = 'plugin.hermes-tern.figures.check'
+export const CHECKED_EVENT = 'plugin.hermes-tern.figures.checked'
 
 /** What the check reaches of the gateway client: its requests, and its events for the result. */
 export interface FigureGateway {
@@ -119,7 +119,7 @@ export function checkedFailures(figs: readonly Figure[], payload: unknown): Figu
 /**
  * A {@link FigureCheck} that asks the plugin's Python half over `gw`. The call answers at once
  * whether this pane claimed the reply (one pane per reply asks the agent); the result arrives as
- * the `plugin.glide.figures.checked` event, keyed by the reply's hash.
+ * the `plugin.hermes-tern.figures.checked` event, keyed by the reply's hash.
  */
 export function gatewayFigureCheck(gw: FigureGateway): FigureCheck {
   const waiting = new Map<string, (payload: unknown) => void>()

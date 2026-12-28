@@ -6,32 +6,26 @@ import type { Usage } from '@hermes/shared/gateway-events'
 import type { SessionInfo } from '@hermes/shared/gateway-types'
 
 import type { Agents } from '../agents/store.js'
-import type { BtwThreads } from '../btw.js'
 import { type Hud, type Pill, pills, todos } from '../chrome/hud.js'
 import type { NoticeStrip } from '../chrome/notices.js'
 import type { Reconnect } from '../chrome/reconnect.js'
+import type { TrayState } from '../chrome/tray.js'
 import type { SessionIds } from '../core/ids.js'
 import type { Attachments } from '../draft/attachments.js'
 import type { Composer } from '../draft/composer.js'
-import type { Dictation } from '../draft/dictation.js'
-import type { PullRequests } from '../github/store.js'
+import type { LinkedPrs } from '../prs/linked.js'
 import type { Todo } from '../model.js'
 import { capsOf } from '../modelCaps.js'
 import type { Completion } from '../overlays/completion.js'
 import type { Overlay } from '../overlays/overlay.js'
-import { prsPill } from '../overlays/pullRequests.js'
+import { prsPill } from '../prs/open.js'
 import { isRunning, type Processes, processTone } from '../processes/store.js'
 import type { Automation } from '../session/automation.js'
-import { contextWindow } from '../session/context.js'
 import { fastTier } from '../session/fast.js'
 import type { SessionTitle } from '../session/title.js'
 import type { Transcript } from '../transcript/store.js'
-import type { TodoHud } from '../todo-hud.js'
 import type { Activity } from '../turn/activity.js'
-import { busyHint } from '../turn/busyInput.js'
-import type { BusyMode } from '../turn/serverQueue.js'
 import type { PromptQueue } from '../turn/queue.js'
-import type { LiveVoice } from '../voice/live.js'
 
 import type { DockActivity, DockContext, ShellsPill } from './dock.js'
 
@@ -40,31 +34,30 @@ export const PLACEHOLDER = 'Ask Hermes — / commands · @ files'
 
 /** What the dock reads, each part a narrow view of the store that owns it. */
 export interface DockSources {
-  readonly btw: Pick<BtwThreads, 'notices'>
-  readonly session: { readonly ref: Pick<SessionIds, 'live'>; readonly info: SessionInfo | null; readonly usage: Usage | null; readonly busyMode: BusyMode }
+  readonly session: { readonly ref: Pick<SessionIds, 'live'>; readonly info: SessionInfo | null; readonly usage: Usage | null }
   readonly activity: Pick<Activity, 'busy' | 'compacting'>
   readonly composer: Composer
-  readonly dictation: Pick<Dictation, 'capturing' | 'heard' | 'key' | 'phase'>
-  readonly liveVoice: Pick<LiveVoice, 'blocked'>
   readonly completion: Pick<Completion, 'ghost'>
   /** The open overlays, bottom first: a modal one on top takes the keys and the completion. */
   readonly overlays: readonly Pick<Overlay, 'modal'>[]
-  readonly attachments: Pick<Attachments, 'chips' | 'uploading'>
+  readonly attachments: Pick<Attachments, 'chips'>
   readonly automation: Pick<Automation, 'goal' | 'loop' | 'loopSnapshot'>
   readonly reconnect: Pick<Reconnect, 'redial'>
-  readonly hud: Pick<Hud, 'focused' | 'todosOpen'>
+  readonly hud: Pick<Hud, 'focused' | 'queueStart' | 'todosOpen'>
   readonly transcript: Pick<Transcript, 'currentTodos'>
-  readonly todoHud?: Pick<TodoHud, 'visible'>
-  readonly agents: Pick<Agents, 'running'>
+  readonly agents: Pick<Agents, 'all' | 'running'> | Pick<Agents, 'running'>
   readonly processes: Pick<Processes, 'recent'>
-  readonly prs: Pick<PullRequests, 'entries'>
-  readonly notices: Pick<NoticeStrip, 'current' | 'active' | 'otherError'>
+  readonly prs: Pick<LinkedPrs, 'entries'>
+  readonly notices: Pick<NoticeStrip, 'current'>
   readonly title: Pick<SessionTitle, 'text'>
   readonly queue: Pick<PromptQueue, 'rows'>
+  /** Native Tern `omp.tray` state and feature check, when the terminal supports `tray`. */
+  readonly tray?: Pick<TrayState, 'isDismissed' | 'peek'> | undefined
+  readonly trayEnabled?: (() => boolean) | undefined
 }
 
 /** What the pills are counted from. */
-export type PillReads = Pick<DockSources, 'activity' | 'agents' | 'automation' | 'processes' | 'prs' | 'todoHud' | 'transcript'>
+export type PillReads = Pick<DockSources, 'activity' | 'agents' | 'automation' | 'processes' | 'prs' | 'transcript'>
 
 const IDLE: DockActivity = { kind: 'idle' }
 
@@ -73,72 +66,86 @@ export function isModal(overlays: readonly Pick<Overlay, 'modal'>[]): boolean {
   return overlays.at(-1)?.modal === true
 }
 
-/** The agent's todo list while it matters: a turn runs, or something on it is still open. */
-export function shownTodos(src: Pick<DockSources, 'activity' | 'todoHud' | 'transcript'>): Todo[] | undefined {
-  const busy = Boolean(src.activity.busy)
-  const history = src.transcript.currentTodos()
+/** Per-frame values shared between `shownPills` and `dockModel` so a frame scans the transcript once. */
+export interface FrameReads {
+  readonly runningAgents?: ReturnType<DockSources['agents']['running']>
+  readonly currentTodos?: ReturnType<DockSources['transcript']['currentTodos']>
+}
 
-  return src.todoHud ? src.todoHud.visible(busy, history) : todos(history, busy)
+/** The agent's todo list while it matters: a turn runs, or something on it is still open. */
+export function shownTodos(src: Pick<DockSources, 'activity' | 'transcript'>, cached?: FrameReads): Todo[] | undefined {
+  return todos(cached && 'currentTodos' in cached ? cached.currentTodos : src.transcript.currentTodos(), Boolean(src.activity.busy))
 }
 
 /** The pills above the composer at `now`, left to right: what the pill keys move over. */
-export function shownPills(src: PillReads, now: number): Pill[] {
+export function shownPills(src: PillReads & Pick<DockSources, 'trayEnabled'>, now: number, cached?: FrameReads): Pill[] {
+  const agents = cached?.runningAgents ?? src.agents.running()
+  const useTray = src.trayEnabled?.() === true
+
   return pills({
-    agents: src.agents.running().length,
+    agents: useTray ? 0 : agents.length,
     busy: Boolean(src.activity.busy),
     goal: Boolean(src.automation.goal),
     loop: Boolean(src.automation.loop(now)),
     prs: src.prs.entries().length,
-    shells: src.processes.recent(now).length,
-    todos: shownTodos(src)
+    shells: useTray ? 0 : src.processes.recent(now).length,
+    todos: shownTodos(src, cached)
   })
 }
 
-/** What holds the session: the turn first; a compaction shows only with no turn. */
-export function dockActivity(a: DockSources['activity']): DockActivity {
+/**
+ * What holds the session: the turn first; a compaction shows only with no turn; with neither, the
+ * background agents still running (Hermes goes on by itself once they end), timed from the oldest.
+ */
+export function dockActivity(a: DockSources['activity'], agents: readonly { readonly startedAt: number }[] = []): DockActivity {
   const { busy, compacting } = a
 
   if (busy) {
-    return { kind: 'turn', label: busy.label, since: busy.since, startedAt: busy.startedAt }
+    const step = busy.step && { since: busy.step.since, startedAt: busy.step.at }
+
+    return { kind: 'turn', label: busy.label, since: busy.since, startedAt: busy.startedAt, ...(step ? { step } : {}) }
   }
 
-  return compacting ? { kind: 'compacting', since: compacting.since, startedAt: compacting.startedAt } : IDLE
+  if (compacting) {
+    return { kind: 'compacting', since: compacting.since, startedAt: compacting.startedAt }
+  }
+
+  const oldest = agents.reduce<{ readonly startedAt: number } | undefined>((o, x) => (o && o.startedAt <= x.startedAt ? o : x), undefined)
+
+  return oldest ? { count: agents.length, kind: 'agents', since: oldest, startedAt: oldest.startedAt } : IDLE
 }
 
 /** The dock at `now`, from what the stores hold. */
-export function dockModel(src: DockSources, now: number): DockContext {
+export function dockModel(src: DockSources, now: number, cached?: FrameReads): DockContext {
   const { info, usage } = src.session
   const modal = isModal(src.overlays)
-  const list = shownTodos(src)
-  const agents = src.agents.running()
-  const noticeCount = src.notices.active(now).length
+  const used = usage?.context_used ?? 0
+  const max = usage?.context_max ?? 0
+  const list = shownTodos(src, cached)
+  const running = cached?.runningAgents ?? src.agents.running()
+  const recentProcesses = src.processes.recent(now)
+  const tray = trayOf(src, running, recentProcesses, now)
 
   return {
-    activity: dockActivity(src.activity),
-    btwNotices: src.btw.notices,
+    activity: dockActivity(src.activity, running.filter(a => !a.depth)),
     composer: {
       attachments: src.attachments.chips(),
-      dictation: src.dictation.phase === 'off' ? undefined : { heard: src.dictation.heard, key: src.dictation.key.label, phase: src.dictation.phase },
       draft: src.composer,
       ghost: modal ? '' : src.completion.ghost,
       placeholder: PLACEHOLDER,
-      // Native Send may carry different text from the painted draft. During an upload, do not
-      // advertise admission for arbitrary text even though keyboard slash commands remain usable.
-      ready: src.session.ref.live !== null && !src.liveVoice.blocked && !src.dictation.capturing && !modal &&
-        !src.composer.vim.enabled && !src.attachments.uploading
+      ready: src.session.ref.live !== null
     },
     now,
     pills: {
-      agents: agents.length,
-      agentTiles: agents,
+      agents: running.length,
       automation: { goal: src.automation.goal, loop: src.automation.loop(now), loopOwner: src.automation.loopSnapshot },
       focused: modal ? undefined : src.hud.focused,
       prs: prsPill(src.prs.entries()),
       reconnecting: src.reconnect.redial,
-      shells: shellsOf(src.processes, now),
+      shells: shellsOf(recentProcesses),
       todos: list ? { list, open: src.hud.todosOpen } : undefined
     },
-    queue: { canSteer: src.activity.busy !== null, hint: busyHint(src.session.busyMode), rows: src.queue.rows() },
+    queue: { canSteer: src.activity.busy !== null, rows: src.queue.rows(), start: src.hud.queueStart },
     route: {
       effort: info?.reasoning_effort ?? '',
       effortWire: info?.reasoning_effort_wire || undefined,
@@ -149,24 +156,59 @@ export function dockModel(src: DockSources, now: number): DockContext {
     status: {
       branch: info?.branch ?? '',
       compressions: typeof usage?.compressions === 'number' ? usage.compressions : undefined,
-      context: contextWindow(usage),
+      context: max > 0 ? { max, used } : undefined,
       cost: usage?.cost_usd ?? undefined,
       notice: src.notices.current(now),
-      otherError: src.notices.otherError(now),
-      noticeCount: noticeCount > 1 ? noticeCount : undefined,
       rates: {
         cache: typeof usage?.cache_hit_pct === 'number' ? usage.cache_hit_pct : undefined,
         tps: typeof usage?.avg_tps === 'number' && usage.avg_tps > 0 ? usage.avg_tps : undefined
       },
       title: src.title.text || undefined,
       tokens: typeof usage?.total === 'number' ? usage.total : undefined
-    }
+    },
+    ...(tray ? { tray } : {})
   }
 }
 
+const AGENT_RETAIN_MS = 60_000
+
+/** Builds the native `omp.tray` model when Tern advertises `tray` and there are live/recent items. */
+function trayOf(
+  src: DockSources,
+  runningAgents: ReturnType<DockSources['agents']['running']>,
+  recentProcesses: ReturnType<DockSources['processes']['recent']>,
+  now: number
+): DockContext['tray'] {
+  if (!src.trayEnabled?.()) {
+    return undefined
+  }
+
+  const allAgents = 'all' in src.agents ? src.agents.all() : runningAgents
+  const agents = allAgents.filter(a => {
+    if (src.tray?.isDismissed(`agent:${a.id}`)) {
+      return false
+    }
+
+    if (a.status === 'running' || a.status === 'queued') {
+      return true
+    }
+
+    const endedAt = a.startedAt + (a.duration ?? 0)
+
+    return now - endedAt <= AGENT_RETAIN_MS
+  })
+
+  const processes = recentProcesses.filter(p => !src.tray?.isDismissed(`job:${p.id}`))
+
+  if (!agents.length && !processes.length) {
+    return undefined
+  }
+
+  return { agents, now, peek: src.tray?.peek, processes }
+}
+
 /** The shells pill: the running processes (with their charts) and those that exited lately. */
-function shellsOf(processes: DockSources['processes'], now: number): ShellsPill {
-  const recent = processes.recent(now)
+function shellsOf(recent: ReturnType<DockSources['processes']['recent']>): ShellsPill {
   const exited = recent.filter(p => !isRunning(p))
 
   return {
@@ -177,4 +219,3 @@ function shellsOf(processes: DockSources['processes'], now: number): ShellsPill 
     tone: exited[0] ? processTone(exited[0].state.status) : 'muted'
   }
 }
-

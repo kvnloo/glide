@@ -3,9 +3,7 @@
 
 import type { TspEvent } from '@stencil-hq/tern'
 
-import { pastedImageEvent, type NativeImageEvent } from '../artifacts/attachments.js'
 import type { ConnectWatcher } from '../connections/watcher.js'
-import type { Controls } from '../controls/store.js'
 
 import { INPUT_ID } from './host.js'
 
@@ -13,18 +11,11 @@ import { INPUT_ID } from './host.js'
 export interface ActionCx {
   /** Shows subagent `id` beside the chat, or in its timeline sheet. */
   openAgent(id: string): void
-  /** The agents hub, including agents hidden by a compact wait frame's limit. */
-  openAgents(): void
-  /** The voice lanes popup (glide/frontend/lanesPopup.ts), from the subagents card. */
-  openLanes?(): void
   /** The Background sheet at process `id`. */
   openProcess(id: string): void
   /** `url` in the browser. */
   openUrl(url: string): void
-  /** The exact native byte or host-path image intent; text remains the native editor's. */
-  attachNativeImage(image: NativeImageEvent): void
   readonly connect: Pick<ConnectWatcher, 'approve' | 'continue' | 'open' | 'retry' | 'skip'>
-  readonly controls: Pick<Controls, 'reopen'>
   /** A modal sheet is on top: the composer's input does not take the keys back. */
   modal(): boolean
   /** The composer's input took Tern's focus: the pills let go of the keys, and the caret stays there. */
@@ -38,10 +29,7 @@ export type ActionName =
   | 'connect-open'
   | 'connect-retry'
   | 'connect-skip'
-  | 'control-open'
   | 'open-agent'
-  | 'open-agents'
-  | 'open-lanes'
   | 'open-process'
   | 'open-url'
 
@@ -67,11 +55,7 @@ export const ACTIONS = {
   'connect-retry': (value, cx) => cx.connect.retry(...cardRow(value)),
   // A live connect card's Skip on one app.
   'connect-skip': (value, cx) => cx.connect.skip(...cardRow(value)),
-  // An ask_control card's Answer: its sheet again.
-  'control-open': (value, cx) => cx.controls.reopen(value),
   'open-agent': (value, cx) => cx.openAgent(value),
-  'open-agents': (_value, cx) => cx.openAgents(),
-  'open-lanes': (_value, cx) => cx.openLanes?.(),
   'open-process': (value, cx) => cx.openProcess(value),
   // A connect card's Authorize: the app's link in the browser.
   'open-url': (value, cx) => cx.openUrl(value)
@@ -82,15 +66,7 @@ const isActionName = (act: string): act is ActionName => Object.hasOwn(ACTIONS, 
 
 /** Runs a Tern event no node handler took: an action with a value, or the composer's focus. */
 export function onTernEvent(ev: TspEvent, cx: ActionCx) {
-  const pasted = pastedImageEvent(ev)
-
-  if (pasted) {
-    cx.attachNativeImage(pasted)
-
-    return
-  }
-
-  if (ev.ev === 'action' && ev.value && isActionName(ev.act)) {
+  if (ev.ev === 'action' && typeof ev.value === 'string' && ev.value && isActionName(ev.act)) {
     return ACTIONS[ev.act](ev.value, cx)
   }
 

@@ -21,7 +21,7 @@ import { FakeGateway, fakeTern, given, key, type Reply, settle } from './fakes.j
 
 vi.mock('@hermes/shared/prompt-history', () => ({ append: () => undefined, load: () => [] }))
 
-process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'glide-turn-fixes-'))
+process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'hermes-tern-turn-fixes-'))
 
 const { App } = await import('../app/chat.js')
 
@@ -64,7 +64,9 @@ function setup(replies: Record<string, Reply> = {}) {
     await settle(gw)
   }
 
-  const notices = () => app.transcript.entries.flatMap(e => (e.kind === 'notice' ? [e.text] : []))
+  // A notice during a turn is a line in that turn.
+  const notices = () =>
+    app.transcript.entries.flatMap(e => (e.kind === 'notice' ? [e.text] : e.kind === 'turn' ? e.blocks.flatMap(b => (b.kind === 'event' ? [b.text] : [])) : []))
 
   return { app, emit, enter, gw, notices, press, type }
 }
@@ -152,10 +154,8 @@ describe('the working row is ended only by the work that owns it', () => {
     await emit('message.start')
     const row = app.stores.activity.busy
 
-    // A turn starting (any viewer's) proves nothing, and a local timeout does not prove non-admission.
     submit.reject(new Error('timed out'))
-    await vi.waitFor(() => expect(notices().at(-1)).toMatch(/^Unknown whether Hermes received your message \(timed out\)\. It was not resent/))
-    expect(notices().join('\n')).not.toContain('Not sent')
+    await vi.waitFor(() => expect(notices().at(-1)).toBe('Not sent: timed out. Your message is back in the composer.'))
 
     expect(app.stores.activity.busy).toBe(row)
     expect(app.stores.composer.text).toBe('hello')
@@ -187,7 +187,6 @@ function queueSetup() {
   const log: string[] = []
   const state: { canDrain: boolean; sid: LiveSessionId | null } = { canDrain: false, sid: liveSessionId('s1') }
   const host: QueueHost = {
-    allowImages: () => true,
     busy: () => true,
     canDrain: () => state.canDrain,
     changed: () => undefined,
@@ -326,7 +325,6 @@ describe('/compress takes back only its own compaction, and only in its own sess
     const host: SessionHost = {
       busy: false,
       compressing,
-      draft: () => undefined,
       enqueue: () => undefined,
       gw: gw.client,
       notice,
@@ -366,7 +364,6 @@ describe('/compress takes back only its own compaction, and only in its own sess
     const host = sessionHost({
       activity: new Activity(),
       changed: () => undefined,
-      draft: () => undefined,
       gw: new FakeGateway().client,
       life: { reload: () => Promise.resolve(undefined), resume: () => Promise.resolve() },
       queue: { count: () => 0 },

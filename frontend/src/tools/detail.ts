@@ -7,7 +7,6 @@ import type { ToolCall } from '../model.js'
 import { record } from '../wire/json.js'
 
 import { type AskDetail, askDetail } from './ask.js'
-import { type ControlDetail, controlDetail } from './control.js'
 import type { Raw } from './fields.js'
 import { type EditDetail, editDetail, type ReadDetail, readDetail } from './files.js'
 import {
@@ -32,7 +31,6 @@ import {
   type ToolSearchDetail,
   toolSearchDetail
 } from './misc.js'
-import { type LspDetail, lspDetail } from './lsp-result.js'
 import { type SearchDetail, searchDetail } from './search.js'
 import { type TaskDetail, taskDetail } from './task.js'
 import { type TerminalDetail, terminalDetail } from './terminal.js'
@@ -41,11 +39,9 @@ import { type FetchDetail, fetchDetail, type WebSearchDetail, webSearchDetail } 
 /** A tool call's args and result, read: one variant per tool, `other` for a name none takes. */
 export type ToolDetail =
   | AskDetail
-  | ControlDetail
   | EditDetail
   | EvalDetail
   | FetchDetail
-  | LspDetail
   | MemoryDetail
   | PlainDetail
   | ProcessDetail
@@ -68,7 +64,6 @@ export type ToolKey = ToolDetail['tool']
 export type DetailOf<K extends ToolKey> = Extract<ToolDetail, { tool: K }>
 
 const PARSERS: { [K in ToolKey]: (raw: Raw) => DetailOf<K> } = {
-  ask_control: controlDetail,
   browser: plainDetail('browser'),
   clarify: askDetail,
   delegate_task: taskDetail,
@@ -76,7 +71,6 @@ const PARSERS: { [K in ToolKey]: (raw: Raw) => DetailOf<K> } = {
   image_generate: plainDetail('image_generate'),
   link_pull_request: pullRequestDetail('link_pull_request'),
   list_pull_requests: plainDetail('list_pull_requests'),
-  lsp: lspDetail,
   manage_connections: plainDetail('manage_connections'),
   memory: memoryDetail,
   other: plainDetail('other'),

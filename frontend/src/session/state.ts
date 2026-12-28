@@ -4,6 +4,7 @@
 
 import type { Usage } from '@hermes/shared/gateway-events'
 import type { SessionInfo } from '@hermes/shared/gateway-types'
+import { EMPTY_PROMPT_SUGGESTION } from '@hermes/shared/prompt-suggestion'
 
 import type { SessionView } from '../app/ports.js'
 import { Epoch, type Ticket } from '../core/epoch.js'
@@ -33,9 +34,9 @@ export class SessionState implements SessionView {
   #info: SessionInfo | null = null
   #usage: Usage | null = null
   #busyMode: BusyMode = 'queue'
+  suggestion = EMPTY_PROMPT_SUGGESTION
   /** One generation per shown runtime id: a ticket's signal aborts once the view leaves its session. */
   readonly #shown = new Epoch()
-  readonly #owner = new Epoch()
 
   constructor(changed: () => void) {
     this.#changed = changed
@@ -47,8 +48,8 @@ export class SessionState implements SessionView {
   }
 
   set ref(ref: SessionIds) {
-    this.#owner.next()
     if (ref.live !== this.#ref.live) {
+      this.suggestion = EMPTY_PROMPT_SUGGESTION
       this.#shown.next()
     }
 
@@ -62,7 +63,6 @@ export class SessionState implements SessionView {
   }
 
   set info(info: SessionInfo | null) {
-    if (info?.profile_name !== this.#info?.profile_name) this.#owner.next()
     this.#info = info
     this.#changed()
   }
@@ -85,11 +85,6 @@ export class SessionState implements SessionView {
   set busyMode(mode: BusyMode) {
     this.#busyMode = mode
     this.#changed()
-  }
-
-  /** Invalidated permanently when the displayed session or profile changes. */
-  ownerTicket(): Ticket {
-    return this.#owner.current()
   }
 
   /** A ticket for the session shown now: current while the view shows it. */

@@ -5,9 +5,6 @@
 import { ensureContrast, relativeLuminance } from '@hermes/shared/color'
 import type { SkinColors } from '@hermes/shared/skin'
 
-/** The contrast helpers, for glide/ code that cannot resolve @hermes/shared itself. */
-export { contrastRatio, ensureContrast, mix, readableOn, relativeLuminance } from '@hermes/shared/color'
-
 /** The four colors tern takes from a skin. */
 export interface SkinSemantics {
   accent: string
@@ -26,18 +23,18 @@ const SEEDS: Record<'dark' | 'light', SkinSemantics & { bg: string }> = {
 const ACCENT_FLOOR = { dark: 1.45, light: 1.18 }
 const STATUS_FLOOR = { dark: 2.2, light: 1.6 }
 
-/** The background the skin's colors sit on: the one it authors when readable, else Hermes' seed for `polarity`. */
-export function skinBackground(colors: SkinColors, polarity: 'dark' | 'light'): string {
-  const value = (colors['background'] ?? '').trim()
+/** The skin's background when it authors a readable one. */
+function background(raw: string | undefined): string | undefined {
+  const value = (raw ?? '').trim()
   const hex = value.startsWith('#') ? value : `#${value}`
 
-  return value && relativeLuminance(hex) !== null ? hex : SEEDS[polarity].bg
+  return value && relativeLuminance(hex) !== null ? hex : undefined
 }
 
 /** The skin's accent, error, ok and warn colors for `polarity`. */
 export function skinColors(colors: SkinColors, polarity: 'dark' | 'light'): SkinSemantics {
   const seeds = SEEDS[polarity]
-  const bg = skinBackground(colors, polarity)
+  const bg = background(colors['background']) ?? seeds.bg
   const lift = (color: string, floor: number) => ensureContrast(color, bg, floor)
 
   return {

@@ -6,25 +6,17 @@
 import type { SessionResumeResult } from '@hermes/shared/gateway-events'
 import type { SessionInfo } from '@hermes/shared/gateway-types'
 
-import type { BtwThreads } from '../btw.js'
-
 import type { Agents } from '../agents/store.js'
-import type { FactoryPane } from '../chrome/factory.js'
-import type { Hud } from '../chrome/hud.js'
 import type { NoticeStrip } from '../chrome/notices.js'
 import type { Sidebar } from '../chrome/sidebar.js'
 import type { ConnectWatcher } from '../connections/watcher.js'
-import type { Controls } from '../controls/store.js'
 import { durable, type DurableSessionId, type LiveSessionId, type SessionIds, type SessionRef } from '../core/ids.js'
-import type { PullRequests } from '../github/store.js'
-import type { MediaDelivery } from '../media-delivery.js'
+import type { LinkedPrs } from '../prs/linked.js'
 import type { Media } from '../media.js'
-import type { OperationalSheets } from '../operations.js'
 import type { ToolCall } from '../model.js'
 import type { Processes } from '../processes/store.js'
 import type { PromptSheets } from '../prompts/sheets.js'
 import type { Transcript } from '../transcript/store.js'
-import type { TodoHud } from '../todo-hud.js'
 import type { Activity } from '../turn/activity.js'
 import type { PromptQueue } from '../turn/queue.js'
 import type { AdaptedSnapshot } from '../wire/rpc.js'
@@ -60,34 +52,23 @@ export interface Adoptable {
 /** What adopting reaches of the app. */
 export interface AdoptHost {
   readonly state: SessionState
-  readonly btw: Pick<BtwThreads, 'adopt'>
-  readonly operations: Pick<OperationalSheets, 'adopt'>
   readonly activity: Pick<Activity, 'busy' | 'endCompaction' | 'set'>
   readonly agents: Pick<Agents, 'adopt' | 'scan'>
   readonly automation: Pick<Automation, 'adopt'>
   readonly connect: Pick<ConnectWatcher, 'restore' | 'watch'>
-  readonly controls: Pick<Controls, 'adopt'>
-  readonly media: Pick<Media, 'invalidate' | 'showAll'>
-  readonly mediaDelivery: Pick<MediaDelivery, 'clear'>
+  readonly media: Pick<Media, 'showAll'>
   readonly notices: Pick<NoticeStrip, 'reset'>
   readonly processes: Pick<Processes, 'poke'>
-  readonly prs: Pick<PullRequests, 'adopt'>
+  readonly prs: Pick<LinkedPrs, 'adopt'>
   readonly queue: { readonly server: Pick<PromptQueue['server'], 'reset'> }
   readonly sheets: Pick<PromptSheets, 'dropAll'>
   readonly sidebar: Pick<Sidebar, 'adopt'>
-  readonly factory: Pick<FactoryPane, 'adopt'>
   readonly title: Pick<SessionTitle, 'adopt'>
-  readonly hud: Pick<Hud, 'adopt'>
-  readonly todoHud: Pick<TodoHud, 'adopt'>
-  readonly transcript: Pick<Transcript, 'currentTodos' | 'entries' | 'inflight' | 'load' | 'reset'>
+  readonly transcript: Pick<Transcript, 'entries' | 'inflight' | 'load' | 'reset'>
   /** Reads the adopted conversation's compactions in the background and shows them where they happened. */
   restoreCompactions(): void
   /** Reads the adopted session's busy_input_mode into the state. */
   readBusyMode(): void
-  /** Loads shortcuts from the owning gateway after a session is adopted. */
-  readShortcuts(): void
-  /** Reads canonical Hermes display.vim_mode for the adopted session. */
-  readVimPreference(): void
   /** Asks the gateway to stream session `sid`'s reasoning. */
   showThoughts(sid: LiveSessionId): void
   /** Tells the plugin this pane shows `now` (its commands get this pane), no longer `before`. */
@@ -115,17 +96,11 @@ export function adoptSteps(host: AdoptHost): readonly Adoptable[] {
         state.ref = ref
       }
     },
-    // Side drafts and operational reads are owned by the exact live session.
-    { adopt: ({ ref }) => { host.btw.adopt(ref.live); host.operations.adopt(ref.live) } },
     {
       adopt: ({ previous, r, ref }) => {
         const other = ref.live !== previous.live
-        host.mediaDelivery.clear()
         // One step, so nothing of the last session's transcript outlives it: its entries, live
         // turn, reason line, and (another session's) counters and compactions.
-        // Every adoption rebuilds the transcript (a reattach to the same session too): an image fetch
-        // begun for the last one must not land on its calls.
-        host.media.invalidate()
         transcript.reset({ session: other ? 'other' : 'same', usage: r.info?.usage ?? undefined })
 
         if (other) {
@@ -137,8 +112,6 @@ export function adoptSteps(host: AdoptHost): readonly Adoptable[] {
     },
     // Read on every adopt: a reconnect may land on a gateway whose config changed.
     { adopt: () => host.readBusyMode() },
-    { adopt: () => host.readShortcuts() },
-    { adopt: () => host.readVimPreference() },
     // The session's own queue, from the snapshot (a reattach's rows of this pane become read-only rows).
     { adopt: ({ r }) => host.queue.server.reset(pendingRows(r.info)) },
     { adopt: ({ ref }) => host.showThoughts(ref.live) },
@@ -182,21 +155,13 @@ export function adoptSteps(host: AdoptHost): readonly Adoptable[] {
         }
       }
     },
-    // History supplies the newest todo snapshot when no event snapshot was cached.
-    { adopt: ({ ref }) => {
-      const key = durable(ref)
-      host.todoHud.adopt(key, transcript.currentTodos())
-      host.hud.adopt(key)
-    } },
     {
       adopt: ({ ref }) => {
-        // The new session's processes, PRs and git state (and none of the last one's), its open connect cards and its controls' answers.
+        // The new session's processes, PRs and git state (and none of the last one's), and its open connect cards.
         host.processes.poke()
         host.connect.watch()
-        host.controls.adopt()
         host.prs.adopt()
         host.sidebar.adopt(ref.live)
-        host.factory.adopt(ref.live)
         host.automation.adopt(ref.live)
       }
     },

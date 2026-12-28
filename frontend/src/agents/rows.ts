@@ -342,10 +342,6 @@ export function foldEvent(call: ToolCall, { type, event, at }: SubagentEvent): S
       parent_id: event.parent_id,
       subagent_id: event.subagent_id
     })
-    if (agent && type === 'subagent.spawn_requested') {
-      agent.status = 'queued'
-      agent.startedAt = at
-    }
   }
 
   if (!agent) {

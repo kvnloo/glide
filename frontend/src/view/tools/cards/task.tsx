@@ -1,19 +1,17 @@
-// The delegate_task tool: a live agent tile frame, then the existing settled result rows.
+// The delegate_task tool: omp's task card (one agent row each), or one agent's own row in its place.
 
 import type { JSX } from '@stencil-hq/tern'
 
 import { agentNode } from '../../../agents/agentRow.js'
-import { agentWaitNode } from '../../../agents/tiles.js'
 import { optional } from '../../../core/assert.js'
 import { plural } from '../../../core/text.js'
 import type { ToolCall } from '../../../model.js'
 import { detailOf } from '../../../tools/detail.js'
-import { taskNeedsAttention } from '../../../tools/task-attention.js'
 import type { TaskDetail, TaskResult } from '../../../tools/task.js'
 import { namedStep } from '../steps.js'
 import type { Card, ToolView } from '../types.js'
 
-/** The delegate_task tool's view: a live Task card, or a settled solo agent's row. */
+/** The delegate_task tool's view: the Task card, or one agent's row in place of the whole card. */
 export const taskView: ToolView<'delegate_task'> = {
   action: 'other',
   card: taskCard,
@@ -21,7 +19,7 @@ export const taskView: ToolView<'delegate_task'> = {
   step: namedStep
 }
 
-/** A delegation: its active agents' tiles (result rows once settled), and the shared brief. */
+/** A delegation: its agents' rows (or the requested goals before they report), and the brief they share. */
 function taskCard(call: ToolCall, d: TaskDetail, now: number): Card {
   const tasks = d.tasks
   const goals = tasks.length ? tasks.map(t => t.goal ?? '') : d.goal ? [d.goal] : []
@@ -29,20 +27,16 @@ function taskCard(call: ToolCall, d: TaskDetail, now: number): Card {
   const agents = call.subagents ?? []
 
   // Until the first subagent event, the requested tasks stand in as pending rows.
-  const wait = agentWaitNode(agents, now)
-  const rows = wait
-    ? [wait]
-    : agents.length
-      ? agents.map(a => agentNode(a, now))
-      : call.outcome.kind === 'running' || d.dispatched
-        ? goals.map((g, i) => <agent key={`p${i}`} name={`Agent ${i + 1}`} status="pending" task={g} />)
-        : settledRows(goals, d.results)
+  const rows = agents.length
+    ? agents.map(a => agentNode(a, now))
+    : call.outcome.kind === 'running' || d.dispatched
+      ? goals.map((g, i) => <agent key={`p${i}`} name={`Agent ${i + 1}`} status="pending" task={g} />)
+      : settledRows(goals, d.results)
 
   const context = d.context ?? (tasks.length === 1 ? tasks[0]?.context : undefined)
   const working = agents.some(a => a.status === 'running' || a.status === 'queued') || (!agents.length && d.dispatched)
 
   const settled = agents.filter(a => a.status !== 'running' && a.status !== 'queued')
-  const limited = taskNeedsAttention(call)
   const count = goals.length || agents.length
   let meta: string | undefined
   let took: number | undefined
@@ -68,19 +62,28 @@ function taskCard(call: ToolCall, d: TaskDetail, now: number): Card {
   return {
     badges: d.background ? [{ text: 'background' }] : undefined,
     // The agents first; the brief they share stays folded.
-    body: [
-      ...(limited ? [<text key="iteration-limit" role="hermes.task.iteration-limit" text={ITERATION_LIMIT_NOTICE} wrap="word" />] : []),
-      ...rows, ...(context ? [briefNode('Shared brief', context)] : [])
-    ],
-    folded: limited ? false : undefined,
-    meta: [...(meta ? [meta] : []), ...(limited ? ['iteration limit reached'] : [])],
+    body: [...rows, ...(context ? [briefNode('Shared brief', context)] : [])],
+    meta: meta ? [meta] : undefined,
     name: 'task',
     status: working ? 'running' : undefined,
-    target: count ? plural(count, 'agent') : undefined,
+    ...taskHead(d, count),
     targetKind: 'text',
-    title: 'Task',
     took
   }
+}
+
+/** The card's head: `Launched · 3 background agents` for agents that run on their own, else `Task · 3 agents`. */
+function taskHead(d: TaskDetail, count: number): { title: string; target: string | undefined } {
+  return d.background
+    ? { target: count ? plural(count, 'background agent') : undefined, title: 'Launched' }
+    : { target: count ? plural(count, 'agent') : undefined, title: 'Task' }
+}
+
+/** A delegate_task call's card head (its title and target), as taskCard writes it. */
+export function taskViewHead(call: ToolCall): { title: string; target: string | undefined } | undefined {
+  const d = detailOf(call)
+
+  return d.tool === 'delegate_task' ? taskHead(d, d.tasks.length || (d.goal ? 1 : 0) || (call.subagents?.length ?? 0)) : undefined
 }
 
 /**
@@ -112,20 +115,11 @@ function outcome(r: TaskResult | undefined): { status: string; summary: string |
 }
 
 /**
- * A settled delegation of one agent, as one row: its status, goal, model and result, named
- * "Background agent" when it ran on its own. Its brief is in the agent's sheet (a click away).
- * An active agent or a failed dispatch keeps the Task card.
+ * A delegation of one agent, as one row: the agent's own (status, goal, model, its current tool
+ * and timer), named "Background agent" when it runs on its own. Its brief is in the agent's
+ * sheet (a click away), not here. A failed dispatch keeps the Task card, which says why.
  */
 function soloTask(call: ToolCall, d: TaskDetail, now: number): JSX.Element | undefined {
-  // The enclosing card keeps a result-level warning visible, without assigning it to a live agent.
-  if (taskNeedsAttention(call)) {
-    return undefined
-  }
-
-  if (call.subagents?.some(a => a.status === 'running' || a.status === 'queued')) {
-    return undefined
-  }
-
   if (d.tasks.length > 1 || (call.subagents?.length ?? 0) > 1 || call.outcome.kind === 'error' || d.failed) {
     return undefined
   }
@@ -156,8 +150,6 @@ function soloTask(call: ToolCall, d: TaskDetail, now: number): JSX.Element | und
     </agent>
   )
 }
-
-const ITERATION_LIMIT_NOTICE = 'At least one delegated task reached its iteration limit; its report may be incomplete.'
 
 /** The brief (`context`) delegation `call` gave its agent `index` beside the goal, if any. */
 export function briefOf(call: ToolCall, index: number): string | undefined {

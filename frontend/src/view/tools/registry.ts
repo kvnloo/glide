@@ -12,7 +12,6 @@ import { type DetailOf, detailOf, type ToolKey, toolKeyOf } from '../../tools/de
 
 import { appCard, batchCard } from './cards/app.js'
 import { askView } from './cards/ask.js'
-import { controlView } from './cards/control.js'
 import { connectView } from './cards/connect.js'
 import { patchView, writeView } from './cards/edit.js'
 import { evalView } from './cards/eval.js'
@@ -33,7 +32,6 @@ import {
   visionView
 } from './cards/generic.js'
 import { memoryView, skillsView, skillView, todoView } from './cards/inline.js'
-import { lspView } from './cards/lsp.js'
 import { readView } from './cards/read.js'
 import { searchView } from './cards/search.js'
 import { taskView } from './cards/task.js'
@@ -50,7 +48,6 @@ export type ErrorReader = (call: ToolCall) => string | undefined
  * generic key gives that key's view: bind() pairs a detail with its own tool's view.
  */
 const VIEWS: { [K in ToolKey]: ToolView<K> } = {
-  ask_control: controlView,
   browser: browserView,
   clarify: askView,
   delegate_task: taskView,
@@ -58,7 +55,6 @@ const VIEWS: { [K in ToolKey]: ToolView<K> } = {
   image_generate: imageGenerateView,
   link_pull_request: linkView,
   list_pull_requests: listPullRequestsView,
-  lsp: lspView,
   manage_connections: connectView,
   memory: memoryView,
   other: otherView,
@@ -135,7 +131,7 @@ function bind<K extends ToolKey>(call: ToolCall, key: K, d: DetailOf<K>): CallVi
 
   return {
     action: () => view.action,
-    card: (now, context, media) => view.card(call, d, now, context, media),
+    card: now => view.card(call, d, now),
     detailPrefix: () => view.detailPrefix?.(call, d),
     exit: () => view.exit?.(d),
     replaces: now => view.replaces?.(call, d, now),

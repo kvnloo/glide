@@ -12,21 +12,7 @@ import { shownImage } from '../media.js'
 import type { Block, ToolCall, TurnEntry } from '../model.js'
 import { appOf, appsOf, batchOf } from '../tools/bridge.js'
 import { detailOf } from '../tools/detail.js'
-import { evalNeedsAttention } from '../tools/eval-attention.js'
-import { memoryStagingReported } from '../tools/memory-staged.js'
-import { patchLintNeedsAttention } from '../tools/patch-lint-attention.js'
-import { patchNoChangeSignal } from '../tools/patch-noop.js'
-import { patchContextWarning, writeContextWarning } from '../tools/patch-warning.js'
-import { taskNeedsAttention } from '../tools/task-attention.js'
-import { terminalMaskedNeedsAttention, terminalRecreationNeedsAttention } from '../tools/terminal.js'
-import { v4aLintNeedsAttention } from '../tools/v4a-lint.js'
-import { v4aValidationFailure, v4aValidationMarker } from '../tools/v4a-validation.js'
-import { webExtractNeedsAttention } from '../tools/web-attention.js'
-import { writeLintNeedsAttention } from '../tools/write-lint-attention.js'
-import { writeRefusalNeedsAttention } from '../tools/write-refusal.js'
-import { staleWriteMarker } from '../tools/stale-write.js'
-import { readConflictCount } from '../tools/read-conflicts.js'
-import { isBackgroundCall, isTodoName, isWatchCall } from '../transcript/calls.js'
+import { isAsk, isBackgroundCall, isTodoName, isWatchCall } from '../transcript/calls.js'
 import { compactionEndedAt } from '../transcript/compactions.js'
 import { turnEndedAt } from '../transcript/turns.js'
 import { commandProgramName } from '../vendor/t3code/commandLabel.js'
@@ -55,7 +41,6 @@ export function ownsCard(call: ToolCall): boolean {
     isBackgroundCall(call) ||
     waiting(call) ||
     isConnectCall(call) ||
-    readConflictCount(call) !== undefined ||
     call.name === 'image_generate' ||
     showsImage(call)
   )
@@ -71,20 +56,6 @@ export function showsImage(call: ToolCall): boolean {
   return shownImage(call) !== undefined
 }
 
-/** Consequential tool states stay visible independently of the surrounding work group. */
-function terminalNeedsAttention(call: ToolCall): boolean {
-  if (call.name !== 'terminal') return false
-  try {
-    const detail = detailOf(call)
-    return detail.tool === 'terminal' && (terminalRecreationNeedsAttention(call, detail) || terminalMaskedNeedsAttention(call, detail))
-  } catch {
-    // A malformed tool payload must not break the turn's existing fallback view.
-    return false
-  }
-}
-
-const needsAttention = (call: ToolCall): boolean => call.outcome.kind === 'error' || call.outcome.kind === 'running' || webExtractNeedsAttention(call) || taskNeedsAttention(call) || evalNeedsAttention(call) || writeLintNeedsAttention(call) || patchLintNeedsAttention(call) || v4aLintNeedsAttention(call) || terminalNeedsAttention(call) || memoryStagingReported(call) || patchContextWarning(call) || writeContextWarning(call) || readConflictCount(call) !== undefined
-
 /**
  * Splits blocks (some of the turn's `turn`) into text, steers and card-owning calls, and the work
  * groups between them. Only the turn's newest todo list keeps its checklist card; the ones before
@@ -96,16 +67,6 @@ export function pieces(blocks: readonly Block[], turn: readonly Block[] = blocks
   const plan = turn.findLast(b => b.kind === 'tool' && isTodoName(b.call.name) && b.call.todos?.length)
 
   for (const b of blocks) {
-    if (b.kind === 'tool' && needsAttention(b.call)) {
-      if (items.length) {
-        out.push({ items, kind: 'work' })
-        items = []
-      }
-
-      out.push(ownsCard(b.call) || webExtractNeedsAttention(b.call) || evalNeedsAttention(b.call) || writeLintNeedsAttention(b.call) || patchLintNeedsAttention(b.call) || v4aLintNeedsAttention(b.call) || terminalNeedsAttention(b.call) || writeRefusalNeedsAttention(b.call) || memoryStagingReported(b.call) || v4aValidationFailure(b.call) || patchContextWarning(b.call) || writeContextWarning(b.call) ? { block: b, kind: 'block' } : { items: [b], kind: 'work' })
-      continue
-    }
-
     if (b.kind === 'thinking' || (b.kind === 'tool' && (!ownsCard(b.call) || (isTodoName(b.call.name) && b !== plan)))) {
       items.push(b)
       continue
@@ -139,10 +100,12 @@ export interface Fold {
 }
 
 /**
- * The fold of a finished turn: everything but the answer (its last text) hides behind
- * "Worked for 54s". A background process and a delegation whose agents still run keep their
- * cards in view; failed and running calls remain visible anywhere in the turn. A turn that failed
- * or was interrupted does not fold, and neither does one with nothing to hide.
+ * The fold of a finished turn: everything but its replies hides behind "Worked for 54s". The
+ * replies are the answer (the turn's last text) and the agent's last words before each steer or
+ * question (see `repliesBeforeUser`). A clarify card, a background process and a delegation
+ * whose agents still run keep their cards in view; so does a call after the answer that failed
+ * or still runs. A turn that failed or was interrupted does not fold, and neither does one with
+ * nothing to hide.
  */
 export function foldOf(turn: TurnEntry): Fold | undefined {
   if (turn.end.status !== 'done') {
@@ -150,20 +113,23 @@ export function foldOf(turn: TurnEntry): Fold | undefined {
   }
 
   const answer = turn.blocks.findLastIndex(b => b.kind === 'text' && b.text.trim())
+  const replies = repliesBeforeUser(turn.blocks)
   const hidden = new Set<string>()
 
   for (const [i, b] of turn.blocks.entries()) {
-    // The answer stays, and so do the user's own words and the compactions: neither folds away.
-    if (i === answer || b.kind === 'steer' || b.kind === 'compaction') {
+    // The replies stay, and so do the user's own words, the compactions and the lines saying when
+    // background work ended: none folds away.
+    if (i === answer || replies.has(i) || b.kind === 'steer' || b.kind === 'compaction' || b.kind === 'event') {
       continue
     }
 
     // Cards that still want the user stay out of the fold: a background process, a wait on one,
-    // running agents, apps to authorize, an image.
+    // running agents, apps to authorize, an image. So does a clarify card: what the user answered
+    // is their own words, as a steer is.
     if (
       b.kind === 'tool' &&
-      (isBackgroundCall(b.call) ||
-        needsAttention(b.call) ||
+      (isAsk(b.call) ||
+        isBackgroundCall(b.call) ||
         waiting(b.call) ||
         isConnectCall(b.call) ||
         showsImage(b.call) ||
@@ -186,6 +152,33 @@ export function foldOf(turn: TurnEntry): Fold | undefined {
   const ms = (turnEndedAt(turn) ?? turn.startedAt) - turn.startedAt
 
   return { hidden, label: workedFor(ms) }
+}
+
+/**
+ * The indexes of the agent's last words before the user had the floor: the text right before a
+ * steer (or a redirect, which the pane marks the same way) or a clarify call. The agent wrote it
+ * for the user to read first (an answer often comes before the question that follows it; a steer
+ * can land while the text streams, or after it, before message.complete), so it stays in view like
+ * the answer. A text with a step after it was a note on the way, and folds.
+ */
+function repliesBeforeUser(blocks: readonly Block[]): Set<number> {
+  const out = new Set<number>()
+
+  for (const [i, b] of blocks.entries()) {
+    if (b.kind !== 'steer' && !(b.kind === 'tool' && isAsk(b.call))) {
+      continue
+    }
+
+    // Past the thoughts, the seals (empty texts) and the steers sent one after another.
+    const j = blocks.findLastIndex((c, k) => k < i && c.kind !== 'steer' && c.kind !== 'thinking' && !(c.kind === 'text' && !c.text.trim()))
+    const reply = blocks[j]
+
+    if (reply?.kind === 'text') {
+      out.add(j)
+    }
+  }
+
+  return out
 }
 
 const workedFor = (ms: number) => (ms > 0 ? `Worked for ${durationCompact(ms)}` : 'Worked')
@@ -220,7 +213,6 @@ export function parts(turn: TurnEntry): Part[] {
 
   let stretch: Block[] = []
   let from = turn.startedAt
-  const ordered = turn.blocks.some(b => b.kind === 'tool' && needsAttention(b.call))
 
   const flush = (to: number) => {
     const hidden = stretch.filter(b => fold.hidden.has(b.id))
@@ -234,13 +226,10 @@ export function parts(turn: TurnEntry): Part[] {
   }
 
   for (const b of turn.blocks) {
-    if (b.kind === 'steer' || b.kind === 'compaction' || (ordered && !fold.hidden.has(b.id))) {
-      const at = b.kind === 'tool' ? Math.max(from, b.call.startedAt)
-        : b.kind === 'steer' || b.kind === 'compaction' ? b.at : (turnEndedAt(turn) ?? from)
-      flush(at)
+    if (b.kind === 'steer' || b.kind === 'compaction') {
+      flush(b.at)
       show(b)
-      from = b.kind === 'compaction' ? (compactionEndedAt(b.compaction) ?? b.at)
-        : b.kind === 'tool' && b.call.outcome.kind !== 'running' ? at + b.call.outcome.duration : at
+      from = b.kind === 'compaction' ? (compactionEndedAt(b.compaction) ?? b.at) : b.at
     } else {
       stretch.push(b)
     }
@@ -253,7 +242,6 @@ export function parts(turn: TurnEntry): Part[] {
 
 /** What a call counts as in a summary: its view's action (an app's while it acted in apps only); `other` when its view throws. */
 export function actionOf(call: ToolCall): Action {
-  if (patchNoChangeSignal(call) || v4aValidationMarker(call) || staleWriteMarker(call)) return 'other'
   return withView(call, view => view.action())
 }
 
@@ -416,9 +404,9 @@ export function liveLabel(item: WorkItem, active = false): string {
   return `${verb} ${commandProgramName(command) ?? 'command'}`
 }
 
-/** The working line for a call that just started: its live step ("Reading a.ts…", "Linear · create issue…"). */
+/** The working line for a call that just started: its live step ("Reading a.ts…", "Linear · create issue…"), or that the agent waits on the user. */
 export function busyLabel(call: ToolCall): string {
-  return `${liveLabel({ call, id: call.id, kind: 'tool' }, true)}…`
+  return isAsk(call) ? 'Waiting for your answer…' : `${liveLabel({ call, id: call.id, kind: 'tool' }, true)}…`
 }
 
 /** The working line while the model writes a call: only its name is known yet. */

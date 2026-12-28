@@ -10,7 +10,6 @@ import type { NonEmpty } from './core/assert.js'
 import type { BlockKey, EntryId, SubagentKey, ToolCallId } from './core/ids.js'
 import type { ChartView } from './processes/widgets/types.js'
 import type { BatchEntry } from './tools/bridge.js'
-import type { Intent } from './vendor/ripple/index.js'
 
 /** One todo item as the `todo_list` tool reports it. */
 export interface Todo {
@@ -114,8 +113,6 @@ export interface ToolCall {
   /** Running, else how it ended; replaced whole when it changes (the call stays the same object). */
   outcome: ToolOutcome
   startedAt: number
-  /** Explicit tool.complete receipt, never synthesized by turn-end cleanup. */
-  completedAt?: number
   resultText?: string | undefined
   result?: unknown
   /** A unified diff of the files the call changed. */
@@ -132,8 +129,6 @@ export interface ToolCall {
   connect?: ConnectCard | undefined
   /** The image it showed (media.ts), once a URL's bytes arrived; null when they could not be fetched. */
   image?: ImageSource | null | undefined
-  /** An `ask_control` call's answer, from this pane or another (controls/store.ts). */
-  controlAnswer?: Intent | undefined
 }
 
 /** A part of an assistant turn, in the order it streamed. */
@@ -147,6 +142,8 @@ export type Block =
   | { kind: 'steer'; id: EntryId; text: string; at: number }
   /** The context compacted while the turn ran. */
   | { kind: 'compaction'; id: EntryId; at: number; compaction: Compaction }
+  /** Background work that ended while the turn ran (a subagent, a background process): one dim line. */
+  | { kind: 'event'; id: EntryId; at: number; text: string; tone: NoticeEntry['tone'] }
 
 /**
  * One compaction: Hermes summarized the earlier conversation to free context. The agent reads the
@@ -181,8 +178,6 @@ export interface UserAttachment {
   kind: 'file' | 'image'
   name: string
   source?: ImageSource
-  /** Durable Hermes @image:/@file: disk identity; never a terminal blob ID. */
-  refPath?: string
 }
 
 /** A user prompt. */
@@ -206,8 +201,6 @@ export interface TurnEntry {
   /** Bumped on every change to the turn, so views rebuild only the turns that changed. */
   rev: number
   blocks: Block[]
-  /** This turn's latest explicit plan, including an empty clear. */
-  todos?: Todo[]
   startedAt: number
   /** Live while it streams, else how it ended; replaced whole when it changes (the turn stays the same object). */
   end: TurnEnd

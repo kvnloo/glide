@@ -3,8 +3,3 @@ __pycache__/
 .worktrees/
 .venv/
 uv.lock
-.hermes-agent/
-.hermes-test-core/
-.sync-results/
-.studio-proof/
-glide/docs/images/work-tree/

@@ -20,6 +20,6 @@
     "noEmit": true,
     "preserveSymlinks": true
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "scripts/verify-studio.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
   "exclude": ["node_modules", "dist"]
 }

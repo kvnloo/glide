@@ -72,7 +72,7 @@ async function browser(host: RefusedHost, arg: string) {
       ...(url ? { url } : {})
     })
   } catch (e) {
-    // The shared gateway refuses connect/disconnect (they would switch every chat's browser) and says what to do instead.
+    // The gateway's refusal says what to do instead.
     return note(errorText(e), 'warning')
   }
 
@@ -321,6 +321,7 @@ const HIDDEN: readonly { name: string; aliases?: readonly string[]; why: (name: 
   { aliases: ['learning', 'memory-graph'], name: 'journey', why: ink('Tern has no learning timeline.') },
   { name: 'logs', why: ink('Tern has no gateway log viewer.') },
   { aliases: ['scroll'], name: 'mouse', why: ink('Tern handles the mouse itself.') },
+  { name: 'palette', why: ink('in Tern, type / to search every command.') },
   { name: 'pet', why: ink('Tern has no pet.') },
   { aliases: ['generate-pet'], name: 'hatch', why: ink('Tern has no pet.') },
   { aliases: ['compose'], name: 'prompt', why: ink("Tern's composer already edits Markdown.") },

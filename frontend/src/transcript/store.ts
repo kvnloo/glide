@@ -7,6 +7,7 @@
 import type {
   InflightTurn,
   MessageCompletePayload,
+  MessageDeltaPayload,
   ToolCompletePayload,
   ToolStartPayload,
   TranscriptMessage,
@@ -15,7 +16,7 @@ import type {
 
 import { type EntryId, entryId, type ToolCallId, toolCallId } from '../core/ids.js'
 import type { StoredCompaction } from '../hermes/compactions.js'
-import type { Counters, Entry, NoticeEntry, Todo, ToolCall, TurnEntry, UserAttachment } from '../model.js'
+import type { Block, Counters, Entry, NoticeEntry, Todo, ToolCall, TurnEntry, UserAttachment } from '../model.js'
 import { nextVia, settleBridge, unwrap } from '../tools/bridge.js'
 import { detailOf } from '../tools/detail.js'
 import { record } from '../wire/json.js'
@@ -24,16 +25,12 @@ import { callIn, callsWhere, findCall, isBackgroundCall, isTodoName, isToolError
 import { Compactions } from './compactions.js'
 import { history, placeCompactions, storedUser } from './history.js'
 import { continuation, displayNotice, failure, internalNotice, passable, type UserPrompt, userEntry } from './messages.js'
-import { currentTodos, todosOf, toTodos } from './todos.js'
+import { TodoCache, todosOf, toTodos } from './todos.js'
 import { endThinking, trailingText, usageSince } from './turns.js'
 
 /** The ordered entries of one session, plus the event reducer that grows them. */
 export class Transcript {
   #entries: Entry[] = []
-  /** Incremental presentation changes; retained views consume these only after a sent frame. */
-  readonly changedEntries = new Set<Entry>()
-  /** An adoption/reload replaces the session's action lifetime, even before the next paint. */
-  #lifetime = 0
   #next = 0
   /** The session's running usage at the last completed turn (message.complete reports session totals). */
   #sessionUsage: Usage | undefined
@@ -41,8 +38,6 @@ export class Transcript {
   #counters: Counters | undefined
   /** The streaming turn: set by start, cleared by complete, reset and load (notices may land after it). */
   #live: TurnEntry | undefined
-  /** Invalidates ownership captured before reset/load, including same-runtime-ID replay gaps. */
-  #generation = 0
   /** The reason line for the next turn, when Hermes' own notice started it. */
   #continued: string | undefined
   /**
@@ -50,43 +45,18 @@ export class Transcript {
    * comes after it lands there, and opens no live turn of its own.
    */
   #ended: TurnEntry | undefined
+  /**
+   * The text block the last stamped message.delta wrote to, and that delta's `turn_id` and
+   * `segment`. A delta with the same pair and an `offset` above 0 is more of the same model reply.
+   */
+  #reply: { block: Extract<Block, { kind: 'text' }>; segment: string } | undefined
+  readonly #todos = new TodoCache()
   /** The compactions part: a compaction's start, end and take-back, the context readings that size it, its stored summary. */
-  readonly compactions = new Compactions({
-    // Compaction state can revise an older settled entry. The existing
-    // Compactions host accesses entries on those events, not on token frames.
-    entries: () => {
-      for (const entry of this.#entries) {
-        if (entry.kind === 'compaction' ||
-          (entry.kind === 'turn' && entry.blocks.some(block => block.kind === 'compaction'))) {
-          this.changedEntries.add(entry)
-        }
-      }
-
-      return this.#entries
-    },
-    id: prefix => this.id(prefix),
-    live: () => {
-      if (this.#live) {
-        this.changedEntries.add(this.#live)
-      }
-
-      return this.#live
-    }
-  })
+  readonly compactions = new Compactions({ entries: () => this.#entries, id: prefix => this.id(prefix), live: () => this.#live })
 
   /** The entries, oldest first; only the transcript's own methods change the list. */
   get entries(): readonly Entry[] {
     return this.#entries
-  }
-
-  get lifetime(): number {
-    return this.#lifetime
-  }
-
-  /** The reducer's single revision + presentation-mutation signal. */
-  #touchTurn(turn: TurnEntry) {
-    turn.rev++
-    this.changedEntries.add(turn)
   }
 
   /**
@@ -96,14 +66,12 @@ export class Transcript {
    * (a reload's stored compactions get their numbers from the ones seen).
    */
   reset({ session, usage }: { session: 'other' | 'same'; usage: Usage | undefined }) {
-    this.#generation++
-    this.#lifetime++
-    this.changedEntries.clear()
     this.#entries = [{ id: this.id('w'), kind: 'welcome' }]
     this.#live = undefined
     this.#ended = undefined
     this.#continued = undefined
     this.#sessionUsage = usage
+    this.#todos.invalidate()
 
     if (session === 'other') {
       this.#counters = undefined
@@ -139,7 +107,7 @@ export class Transcript {
       turn.cacheHit = hit
       turn.tickTokens = tokens
       turn.tps = tps
-      this.#touchTurn(turn)
+      turn.rev++
     }
   }
 
@@ -152,8 +120,6 @@ export class Transcript {
     return this.#live
   }
 
-  get generation(): number { return this.#generation }
-
   push(entry: Entry) {
     this.#entries.push(entry)
   }
@@ -161,32 +127,23 @@ export class Transcript {
   /**
    * A steer the gateway took for the running turn: it shows inside that turn, where it was sent,
    * since the agent reads it before its next step. With no turn running it is a plain prompt.
+   * A `redirect` (session.redirect) is drawn the same way.
    */
-  steer(text: string, at = Date.now(), owner: TurnEntry | undefined = this.live) {
-    // A delayed steer confirmation may belong to a completed turn. Never mark another turn,
-    // or a session that replaced this transcript while the request was in flight.
-    if (owner && !this.#entries.includes(owner)) return
+  steer(text: string, at = Date.now(), { redirect = false } = {}) {
+    const turn = this.live
 
-    if (!owner) {
+    if (!turn) {
       return this.user({ at, text })
     }
 
-    owner.blocks.push({ at, id: this.id('s'), kind: 'steer', text })
-    this.#touchTurn(owner)
-  }
-
-  /** Records an acknowledged correction in the current transcript before its draft is taken. */
-  steerAccepted(text: string, { at = Date.now(), generation, owner, runningAt }: { at?: number; generation: number; owner: TurnEntry | undefined; runningAt: number | undefined }) {
-    // A reset/load can replace every turn even if a session ticket still names the same ID.
-    const retained = generation === this.#generation && owner && this.#entries.includes(owner) ? owner : undefined
-    const current = retained ?? (runningAt !== undefined ? this.messageStart(runningAt) : undefined)
-
-    if (current) {
-      this.steer(text, at, current)
-    } else {
-      // The turn may have finished before the RPC resolved; never drop its accepted words.
-      this.user({ at, text })
+    // A redirect stops the model call. The text after it is a new reply, although Hermes keeps
+    // counting the same segment and offset.
+    if (redirect) {
+      this.#reply = undefined
     }
+
+    turn.blocks.push({ at, id: this.id('s'), kind: 'steer', text })
+    turn.rev++
   }
 
   /** A prompt bubble at the end. */
@@ -206,7 +163,7 @@ export class Transcript {
     if (notice) {
       if (live && !live.blocks.length) {
         live.continued = notice
-        this.#touchTurn(live)
+        live.rev++
       } else {
         this.#continued = notice
       }
@@ -218,7 +175,7 @@ export class Transcript {
       this.#entries.splice(-1, 0, userEntry(this.id('u'), { at, attachments, text }))
       // It answers this prompt; it did not go on on its own.
       live.continued = undefined
-      this.#touchTurn(live)
+      live.rev++
 
       return
     }
@@ -226,8 +183,26 @@ export class Transcript {
     this.user({ at, attachments, text })
   }
 
+  /**
+   * Something that happened now (background work that ended, a refused action, a hint): a line in
+   * the live turn, where it happened, else between the turns. After a live turn it would stay under
+   * the reply while the reply grew above it, until the turn ended.
+   */
+  event(text: string, tone: NoticeEntry['tone'] = 'info', at = Date.now()) {
+    const turn = this.live
+
+    if (!turn) {
+      this.push({ id: this.id('n'), kind: 'notice', text, tone })
+
+      return
+    }
+
+    turn.blocks.push({ at, id: this.id('e'), kind: 'event', text, tone })
+    turn.rev++
+  }
+
   notice(text: string, tone: NoticeEntry['tone'] = 'info') {
-    this.push({ id: this.id('n'), kind: 'notice', text, tone })
+    this.event(text, tone)
   }
 
   panel(title: string, text: string) {
@@ -283,7 +258,7 @@ export class Transcript {
       turn.blocks.push({ id: this.id('k'), kind: 'thinking', startedAt: at, text })
     }
 
-    this.#touchTurn(turn)
+    turn.rev++
   }
 
   /**
@@ -302,7 +277,7 @@ export class Transcript {
 
     const turn = shown ?? this.#open(at)
     turn.blocks.push({ endedAt: at, id: this.id('k'), kind: 'thinking', startedAt: at, text })
-    this.#touchTurn(turn)
+    turn.rev++
   }
 
   /** A Mixture-of-Agents reference model's answer: a sealed thought block of its own, under `label`. */
@@ -310,25 +285,49 @@ export class Transcript {
     const turn = this.#open(at)
     endThinking(turn, at)
     turn.blocks.push({ endedAt: at, id: this.id('k'), kind: 'thinking', label, startedAt: at, text: text.trim() })
-    this.#touchTurn(turn)
+    turn.rev++
   }
 
-  text(text: string, at = Date.now()) {
+  /** A message.delta: `stamp` is where Hermes says the chunk goes in its reply. */
+  text(text: string, at = Date.now(), stamp: Pick<MessageDeltaPayload, 'offset' | 'segment' | 'turn_id'> = {}) {
     if (!text) {
       return
     }
 
     const turn = this.#open(at)
     endThinking(turn, at)
+    const segment = stamp.turn_id && typeof stamp.segment === 'number' ? `${stamp.turn_id}/${stamp.segment}` : undefined
     const last = turn.blocks.at(-1)
+    let block = last?.kind === 'text' ? last : this.#continuedReply(turn, segment, stamp.offset)
 
-    if (last?.kind === 'text') {
-      last.text += text
+    if (block) {
+      block.text += text
     } else {
-      turn.blocks.push({ id: this.id('x'), kind: 'text', text })
+      block = { id: this.id('x'), kind: 'text', text }
+      turn.blocks.push(block)
     }
 
-    this.#touchTurn(turn)
+    this.#reply = segment ? { block, segment } : undefined
+    turn.rev++
+  }
+
+  /**
+   * The reply a steer or a line (an event, a notice) landed during, when the delta in `segment` at
+   * `offset` is more of it. Hermes does not stop the model call for either, so the rest of the reply
+   * comes in the same segment, at an offset above 0. It joins the text before them, so the reply
+   * reads whole and they stay after it. A new model call comes after a tool, a seal (a new segment)
+   * or in a new run of the agent (a new `turn_id`).
+   */
+  #continuedReply(turn: TurnEntry, segment: string | undefined, offset: number | null | undefined) {
+    const reply = this.#reply
+
+    if (!reply || !segment || reply.segment !== segment || !offset) {
+      return undefined
+    }
+
+    const i = turn.blocks.indexOf(reply.block)
+
+    return i >= 0 && turn.blocks.slice(i + 1).every(b => b.kind === 'steer' || b.kind === 'event') ? reply.block : undefined
   }
 
   /** Interim commentary: seals the streamed text so the next delta starts a new block. */
@@ -342,7 +341,7 @@ export class Transcript {
 
     // An empty text block marks the seal; `text()` appends to a new one after it.
     turn.blocks.push({ id: this.id('x'), kind: 'text', text: '' })
-    this.#touchTurn(turn)
+    turn.rev++
   }
 
   toolStart(p: ToolStartPayload, at = Date.now()) {
@@ -371,7 +370,9 @@ export class Transcript {
 
     const before = this.currentTodos()
 
-    if (isTodoName(call.name)) call.todosBefore = before
+    if (isTodoName(call.name)) {
+      call.todosBefore = before
+    }
 
     // The call's own list shows while it runs (a merge patches the current one); tool.complete's
     // snapshot replaces it.
@@ -381,9 +382,8 @@ export class Transcript {
       call.todos = todosOf({ merge: d.merge, todos: d.todos }, before)
     }
 
-    if (call.todos !== undefined) turn.todos = call.todos
     turn.blocks.push({ call, id: call.id, kind: 'tool' })
-    this.#touchTurn(turn)
+    turn.rev++
   }
 
   toolComplete(p: ToolCompletePayload, at = Date.now()) {
@@ -412,7 +412,6 @@ export class Transcript {
 
     const duration = typeof p.duration_s === 'number' ? Math.round(p.duration_s * 1000) : at - call.startedAt
     const summary = p.summary ?? undefined
-    call.completedAt = at
     call.resultText = p.result_text ?? undefined
     call.result = p.result
     call.diff = p.inline_diff ?? undefined
@@ -432,19 +431,18 @@ export class Transcript {
     if (Array.isArray(p.todos)) {
       call.todos = toTodos(p.todos)
     }
-    if (call.todos !== undefined) turn.todos = call.todos
 
-    this.#touchTurn(turn)
+    turn.rev++
   }
 
+  /** The newest todo snapshot lands on the newest todo tool call. */
   todos(todos: unknown[]) {
-    const live = this.#live
-    if (!live) return
-    const snapshot = toTodos(todos)
-    const found = this.#lastTool(c => isTodoName(c.name) && c.outcome.kind === 'running')
-    if (found) found.call.todos = snapshot
-    live.todos = snapshot
-    this.#touchTurn(live)
+    const found = this.#lastTool(c => isTodoName(c.name))
+
+    if (found) {
+      found.call.todos = toTodos(todos)
+      found.turn.rev++
+    }
   }
 
   complete(p: MessageCompletePayload, at = Date.now()) {
@@ -491,7 +489,7 @@ export class Transcript {
       turn.end = { endedAt: at, status: p.status === 'interrupted' ? 'interrupted' : 'done' }
     }
 
-    this.#touchTurn(turn)
+    turn.rev++
   }
 
   /** Seals a live turn the user interrupted before the agent confirmed it. */
@@ -505,16 +503,17 @@ export class Transcript {
 
   /** Rebuilds the entries of a resumed session from its stored messages. */
   load(messages: TranscriptMessage[]) {
-    this.#generation++
-    this.#lifetime++
-    this.changedEntries.clear()
     const kept = this.#entries.filter(e => e.kind === 'welcome')
     this.#live = undefined
     this.#ended = undefined
     this.#entries = history({ id: prefix => this.id(prefix), kept, messages })
+    this.#todos.invalidate()
   }
 
-  /** Places gateway compaction markers where they happened in the conversation. */
+  /**
+   * Shows the conversation's stored compactions (`stored`, which the gateway's history leaves out)
+   * where they happened: in the turn that went on after one, else between turns.
+   */
   placeCompactions(stored: readonly StoredCompaction[]) {
     placeCompactions(this.#entries, this.compactions.restore(stored), prefix => this.id(prefix))
   }
@@ -541,19 +540,20 @@ export class Transcript {
     const found = call && findCall(this.#entries, c => c === call)
 
     if (found) {
-      this.#touchTurn(found.turn)
+      found.turn.rev++
     }
   }
 
   /** Changes `call` from outside the reducer (`change` writes it), and marks the turn holding it changed. */
   mutateCall(call: ToolCall, change: (call: ToolCall) => void) {
     change(call)
+    this.#todos.invalidate()
     this.touchCall(call)
   }
 
   /** The agent's todo list as its newest snapshot left it (any turn), if it ever made one. */
   currentTodos(): Todo[] | undefined {
-    return currentTodos(this.#entries)
+    return this.#todos.read(this.#entries)
   }
 
   /** The delegate_task calls in the transcript, oldest first. */

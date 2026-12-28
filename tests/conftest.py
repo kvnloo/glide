@@ -41,11 +41,6 @@ def _hermes_home(tmp_path, monkeypatch):
     """Every test gets its own profile home: plugin data lands there, never in the real one."""
     monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
     (tmp_path / "hermes").mkdir()
-    # Frontend channels: an empty registry unless a test writes one, never the real shared one.
-    monkeypatch.delenv("TERN_PANE", raising=False)  # the suite may run inside a real Tern pane
-    monkeypatch.setenv("HERMES_TERN_CHANNELS", str(tmp_path / "tern-channels" / "channels.json"))
-    # `hermes tern` installs the shipped themes into omp's folder: a test's, never the real one.
-    monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path / "omp-agent"))
 
 
 class _RepoRootIsNotATestPackage:
@@ -61,5 +56,5 @@ class _RepoRootIsNotATestPackage:
 
 
 def pytest_configure(config):
-    if not config.pluginmanager.has_plugin("glide-repo-root"):
-        config.pluginmanager.register(_RepoRootIsNotATestPackage(), "glide-repo-root")
+    if not config.pluginmanager.has_plugin("hermes-tern-repo-root"):
+        config.pluginmanager.register(_RepoRootIsNotATestPackage(), "hermes-tern-repo-root")

@@ -4,48 +4,25 @@
 // gateway's `slash.exec`.
 
 import type { ChatPorts } from '../app/ports.js'
-import { openArtifact } from '../artifacts.js'
 import { copyToClipboard } from '../clipboard.js'
 import { storedSessionId } from '../core/ids.js'
 import type { Entry } from '../model.js'
-import { forkSession } from '../fork-session.js'
 import { type AgentsSheetHost, openAgents } from '../overlays/agents.js'
 import { type BackgroundHost, openBackground } from '../overlays/background.js'
-import { openBrowserBlocks } from '../overlays/browser.js'
 import { type ChangesHost, openChanges } from '../overlays/changes.js'
 import { type EffortHost, openEffortPicker } from '../overlays/effort.js'
 import { type ModelsHost, openModelPicker, switchModel } from '../overlays/models.js'
-import { openModelHub } from '../overlays/modelHub.js'
-import { type PlanReviewHost, openPlanReview } from '../overlays/plan.js'
 import { confirmOverlay } from '../overlays/prompts.js'
-import { prsCommand, type PullRequestsSheetHost } from '../overlays/pullRequests.js'
-import { openRewind } from '../overlays/rewind.js'
-import { openSessionInfo } from '../overlays/sessionInfo.js'
 import { openSessionPicker, type SessionsHost } from '../overlays/sessions.js'
-import { openSettings } from '../overlays/settings.js'
-import { openToolResults } from '../overlays/toolResults.js'
 import { isThemeMode, openThemePicker, type ThemeHost } from '../overlays/theme.js'
-import { type VisualPickerHost, openVisualPicker } from '../overlays/visualPicker.js'
-import { openBranchTree } from '../overlays/tree.js'
 import { LEVELS } from '../session/effort.js'
 import { fastCommand, type FastHost } from '../session/fast.js'
 import { answerText } from '../transcript/turns.js'
-import { HOLD_UNAVAILABLE } from '../voice/hold.js'
 import { rpc } from '../wire/rpc.js'
-import { councilCommand } from '../../../glide/frontend/councilPopup.js'
-import { isTemplateId, TEMPLATES } from '../../../glide/frontend/templates.js'
 
 import { CONTROL_COMMANDS } from './control.js'
-import { factoryCommand } from './factory.js'
-import { fleetCommand } from './fleet.js'
-import { intelCommand } from './intel.js'
-import { researchCommand } from '../gev/research/index.js'
-import { filmCommand } from './film.js'
-import { glideCommand, glideLanes } from './glide.js'
 import { REFUSED_COMMANDS, type RefusedHost } from './refused.js'
 import { SESSION_COMMANDS } from './session.js'
-import { voiceCommand, type VoiceHost } from './voice.js'
-import { GLIDE_THEMES } from '../../../glide/frontend/themes.js'
 
 /** What the commands reach of the app. */
 export type CommandHost = Pick<
@@ -54,29 +31,18 @@ export type CommandHost = Pick<
   | 'attachClipboardImage'
   | 'attachImagePath'
   | 'busy'
-  | 'btw'
-  | 'eui'
-  | 'glassDemo'
-  | 'operations'
   | 'control'
   | 'gw'
-  | 'laneFeed'
-  | 'liveVoice'
-  | 'editExternal'
   | 'newSession'
   | 'open'
   | 'openHelp'
-  | 'openNotices'
-  | 'openPalette'
-  | 'overlays'
+  | 'openPrs'
+  | 'prs'
   | 'quit'
   | 'resume'
-  | 'session'
   | 'setEffort'
   | 'setTheme'
-  | 'templates'
   | 'theme'
-  | 'toggleFactory'
   | 'toggleSidebar'
   | 'transcript'
 > &
@@ -86,13 +52,9 @@ export type CommandHost = Pick<
   EffortHost &
   FastHost &
   ModelsHost &
-  PlanReviewHost &
-  PullRequestsSheetHost &
   RefusedHost &
   SessionsHost &
-  ThemeHost &
-  VoiceHost &
-  VisualPickerHost
+  ThemeHost
 
 /** A client-side slash command. */
 export interface LocalCommand {
@@ -107,70 +69,10 @@ export interface LocalCommand {
    * Runs `/name arg`. Returning false hands the command to `slash.exec`
    * instead (a form this frontend leaves to the backend).
    */
-  run(host: CommandHost, arg: string, literal?: boolean): boolean | void | Promise<boolean | void>
+  run(host: CommandHost, arg: string): boolean | void | Promise<boolean | void>
 }
 
-const TEMPLATE_USAGE = 'Usage: /template [mono|studio|default] or /template panel [analytics|whiteboard]'
-
 const COMMANDS: readonly LocalCommand[] = [
-  {
-    // Dictation into the composer, distinct from /live conversation mode.
-    name: 'voice',
-    run: (host, arg) => voiceCommand(host, arg)
-  },
-  {
-    name: 'notices',
-    help: 'Inspect retained gateway notices',
-    run: host => host.openNotices()
-  },
-  {
-    name: 'tool-results',
-    help: 'Inspect retained generic and web page text',
-    run: host => openToolResults(host)
-  },
-  {
-    help: 'Opt-in live conversation (Alt+Shift+V), separate from /voice dictation',
-    name: 'live',
-    run: (host, arg) => {
-      if (arg && arg !== 'status' && arg !== 'off') {
-        return host.transcript.notice('Usage: /live [status|off]', 'warning')
-      }
-      if (arg === 'status') {
-        return host.transcript.notice('Live voice: ' + host.liveVoice.phase)
-      }
-      if (arg === 'off') {
-        void host.liveVoice.control('stop')
-        return
-      }
-      host.liveVoice.toggle()
-    }
-  },
-  {
-    help: 'Why physical hold-to-talk is unavailable (Alt+Shift+Space)',
-    name: 'ptt',
-    run: host => host.transcript.notice(HOLD_UNAVAILABLE, 'warning')
-  },
-  {
-    help: 'Edit the current draft in Tern or $VISUAL/$EDITOR',
-    name: 'editor',
-    run: (host, arg) => arg.trim() ? host.transcript.notice('Usage: /editor', 'warning') : host.editExternal()
-  },
-  {
-    help: 'Open a rotatable model beside the chat: /view3d PATH|URL',
-    name: 'view3d',
-    run: async (host, arg) => {
-      const source = arg.trim().replace(/^(["'])(.*)\1$/, '$2')
-      if (!source) {
-        host.transcript.notice('Usage: /view3d PATH|URL (.glb, .gltf, .obj, .fbx, .usdz)', 'warning')
-        return
-      }
-      try {
-        await openArtifact(source, host.session.info?.cwd)
-      } catch {
-        host.transcript.notice('Could not open the 3D model. Check the path, format, or public download URL.', 'warning')
-      }
-    }
-  },
   {
     // `/q` is Hermes' /queue.
     aliases: ['exit'],
@@ -190,30 +92,10 @@ const COMMANDS: readonly LocalCommand[] = [
     }
   },
   {
-    name: 'palette',
-    help: 'Search and run commands, or insert one into the composer',
-    run: host => host.openPalette()
-  },
-  {
-    name: 'settings',
-    help: 'Native Hermes profile preferences and live-session controls',
-    run: host => openSettings(host)
-  },
-  {
-    name: 'prefs',
-    help: 'Open Hermes settings (alias of /settings)',
-    run: host => openSettings(host)
-  },
-  {
-    name: 'models',
-    help: 'Inspect Hermes providers and profile model-management availability',
-    run: host => openModelHub(host)
-  },
-  {
     name: 'model',
     run: async (host, arg) => {
-      if (!arg) {
-        return openModelPicker(host)
+      if (!arg || arg.trim() === '--global') {
+        return openModelPicker(host, arg.trim() === '--global')
       }
 
       const r = await switchModel(host, arg)
@@ -243,7 +125,7 @@ const COMMANDS: readonly LocalCommand[] = [
     }
   },
   {
-    help: `Pick the colors: Tern, Nous, the Hermes skin, the wallpaper, Dash, Mono, Studio or a whole theme [tern|nous|skin|auto|dash|mono|studio|${GLIDE_THEMES.join('|')}]`,
+    help: 'Pick the colors: Tern, Nous or the Hermes skin [tern|nous|skin]',
     name: 'theme',
     run: (host, arg) => {
       if (!arg) {
@@ -251,39 +133,13 @@ const COMMANDS: readonly LocalCommand[] = [
       }
 
       if (!isThemeMode(arg)) {
-        host.transcript.notice(`Usage: /theme [tern|nous|skin|auto|dash|mono|studio|${GLIDE_THEMES.join('|')}]`, 'warning')
+        host.transcript.notice('Usage: /theme [tern|nous|skin]', 'warning')
 
         return
       }
 
       host.setTheme(arg)
     }
-  },
-  {
-    help: 'Restyle the whole app: Mono or Studio (theme, transcript, panels), or back to default [mono|studio|default|panel analytics|panel whiteboard]',
-    name: 'template',
-    run: async (host, arg) => {
-      const [verb = '', name = ''] = arg.trim().toLowerCase().split(/\s+/)
-      if (!verb) {
-        const t = TEMPLATES[host.templates.current]
-        return host.transcript.notice(`Template: ${t.label}. ${TEMPLATE_USAGE.replace('Usage: ', '')}`)
-      }
-      try {
-        if (verb === 'panel') {
-          const opened = await host.templates.panel(name)
-          if (opened !== undefined) return host.transcript.notice(opened, 'success')
-        }
-        if (isTemplateId(verb)) return host.transcript.notice(await host.templates.use(verb), 'success')
-      } catch (error) {
-        return host.transcript.notice(`Template not applied: ${error instanceof Error ? error.message : String(error)}`, 'error')
-      }
-      host.transcript.notice(TEMPLATE_USAGE, 'warning')
-    }
-  },
-  {
-    name: 'plan',
-    help: 'Review the latest plan; /plan <task> still generates a plan via Hermes',
-    run: (host, arg) => (arg.trim() ? false : openPlanReview(host))
   },
   {
     // Ink's `/agents pause|resume|status`: the shared gateway's slash.exec refuses them.
@@ -331,11 +187,6 @@ const COMMANDS: readonly LocalCommand[] = [
     }
   },
   {
-    help: 'Inspect or manage Tern browser blocks (requires Hermes browser-block RPCs)',
-    name: 'browser-blocks',
-    run: host => openBrowserBlocks(host)
-  },
-  {
     // The shared gateway sends no session.info after a typed /fast, so the bolt would not move.
     name: 'fast',
     run: (host, arg) => fastCommand(host, arg)
@@ -359,11 +210,6 @@ const COMMANDS: readonly LocalCommand[] = [
     }
   },
   {
-    help: 'Inspect a prepared OpenUI preview or ephemeral-ui card [/absolute/path/to/file.hvisual.json]',
-    name: 'visual',
-    run: (host, arg) => openVisualPicker(host, arg.trim())
-  },
-  {
     // The Ink TUI's `/paste`: the clipboard's image on the next prompt.
     name: 'paste',
     run: (host, arg) => (arg ? host.transcript.notice('Usage: /paste', 'warning') : void host.attachClipboardImage(false))
@@ -372,11 +218,6 @@ const COMMANDS: readonly LocalCommand[] = [
     // Hermes' `/image <path>`: that file on the next prompt.
     name: 'image',
     run: (host, arg) => (arg.trim() ? host.attachImagePath(arg) : host.transcript.notice('Usage: /image <path>', 'warning'))
-  },
-  {
-    name: 'fork',
-    help: 'Fork the conversation into another Tern pane [/fork [durable-message-id]]',
-    run: (host, arg) => forkSession(host, arg)
   },
   {
     aliases: ['side'],
@@ -392,64 +233,9 @@ const COMMANDS: readonly LocalCommand[] = [
   },
   {
     aliases: ['pr', 'pulls'],
-    help: 'Pull requests Hermes linked, beside the chat (/prs 22 opens #22)',
+    help: 'Pull requests Hermes linked, beside the chat in Tern\'s prs plugin (/prs 22 opens #22)',
     name: 'prs',
     run: (host, arg) => prsCommand(host, arg)
-  },
-  {
-    help: 'Go back to an earlier prompt: rewind to it, or branch from it',
-    name: 'rewind',
-    run: host => openRewind(host)
-  },
-  {
-    help: "This conversation's branches as a tree: open one",
-    name: 'tree',
-    run: host => openBranchTree(host)
-  },
-  {
-    help: 'Onboard to local intelligence: this machine, z0, and a local corrections memory [off | recall <words> | taste | studio [project-id] | lanes | theme auto|dash|default|export | glass demo]',
-    name: 'glide',
-    run: (host, arg) => arg.trim() === 'lanes' ? glideLanes(host) : glideCommand(host, arg)
-  },
-  {
-    help: 'Content factory: toggle the optional pane, else the factory graph card [graph | text | status | runs | scenes <words> | suggest | render <run> <contract_id>]',
-    name: 'factory',
-    run: (host, arg) => arg.trim() === 'graph' ? fleetCommand(host, 'factory') : factoryCommand(host, arg)
-  },
-  {
-    name: 'research',
-    help: "Deep research replayed as a live God's Eye View card [case]; no case lists them",
-    run: (host, arg) => researchCommand(host, arg)
-  },
-  {
-    name: 'film',
-    help: 'fframes films from the fframestudio library: a card plus the editor under the pane [project]; no project lists them',
-    run: (host, arg) => filmCommand(host, arg)
-  },
-  {
-    name: 'intel',
-    help: 'Local intelligence [hill|skills|memory|failures|trace]',
-    run: (host, arg) => intelCommand(host, arg)
-  },
-  {
-    name: 'hosts',
-    help: 'Local fleet hosts, agents, gauges and k3s pods',
-    run: (host, arg) => arg.trim() ? host.transcript.notice('Usage: /hosts', 'warning') : fleetCommand(host, 'hosts')
-  },
-  {
-    name: 'portfolio',
-    help: 'Local work portfolios, products and tasks [key]',
-    run: (host, arg) => /\s/.test(arg.trim()) ? host.transcript.notice('Usage: /portfolio [key]', 'warning') : fleetCommand(host, 'portfolio', arg.trim() || undefined)
-  },
-  {
-    help: 'The Socratic council as a popup: seats as minerals, rounds as rings, a verdict per seat [card | resume [council-id]]',
-    name: 'council',
-    run: (host, arg) => councilCommand(host, arg)
-  },
-  {
-    help: 'Read-only session identity, model, context, and tool/token counters',
-    name: 'info',
-    run: host => openSessionInfo(host)
   },
   {
     // The gateway refuses its own /copy and /history (cli_only); Ink runs them on its transcript, as these do.
@@ -458,33 +244,15 @@ const COMMANDS: readonly LocalCommand[] = [
   },
   {
     name: 'history',
-    run: (host, arg) => host.operations.showText('/history', historyText(host.transcript.entries, arg))
+    run: (host, arg) => host.transcript.panel('/history', historyText(host.transcript.entries, arg))
   },
   {
     // `/help <command>` is the backend's detailed usage.
     name: 'help',
     run: (host, arg) => (arg ? false : host.openHelp())
   },
-  // The history-capable sheet supersedes CONTROL_COMMANDS' legacy one-shot /btw route.
-  { name: 'btw', run: (host, arg) => host.btw.show(arg) },
-  { name: 'mcp', run: (host, arg) => host.operations.show('mcp', arg) },
-  { name: 'ssh', run: (host, arg) => host.operations.show('ssh', arg) },
-  {
-    name: 'tools',
-    run: (host, arg) => {
-      const query = arg.trim().toLowerCase()
-
-      if (query === '' || query === 'list') {
-        return host.operations.showTools(query)
-      }
-
-      return CONTROL_COMMANDS.find(c => c.name === 'tools')?.run(host.control(), arg)
-    }
-  },
-  ...CONTROL_COMMANDS.filter(c => c.name !== 'tools').map(c => ({
-    ...c, run: (host: CommandHost, arg: string, literal?: boolean) => c.run(host.control(literal), arg)
-  })),
-  ...SESSION_COMMANDS.map(c => ({ ...c, run: (host: CommandHost, arg: string, literal?: boolean) => c.run(host.control(literal), arg) })),
+  ...CONTROL_COMMANDS.map(c => ({ ...c, run: (host: CommandHost, arg: string) => c.run(host.control(), arg) })),
+  ...SESSION_COMMANDS.map(c => ({ ...c, run: (host: CommandHost, arg: string) => c.run(host.control(), arg) })),
   ...REFUSED_COMMANDS
 ]
 
@@ -493,6 +261,18 @@ const COMMANDS: readonly LocalCommand[] = [
  * this frontend neither offers nor resolves them, and answers one typed whole with why.
  */
 export { HIDDEN_COMMANDS } from './refused.js'
+
+/** `/prs`: the session's PRs beside the chat; `/prs 22` opens #22. */
+function prsCommand(host: CommandHost, arg: string) {
+  const n = arg.trim().replace(/^#/, '')
+  const pick = n ? host.prs.find(Number(n)) : undefined
+
+  if (n && !pick) {
+    return host.transcript.notice(`No linked pull request #${n}.`, 'warning')
+  }
+
+  host.openPrs(pick)
+}
 
 /** `/copy [n]`: the last (or `n`th) answer to the clipboard. */
 function copyAnswer(host: CommandHost, arg: string) {
@@ -575,4 +355,3 @@ export function localCommand(name: string): LocalCommand | undefined {
 
 /** Every client-side command; the ones with `help` are this frontend's own (completion, /help). */
 export const localCommands = (): readonly LocalCommand[] => COMMANDS
-

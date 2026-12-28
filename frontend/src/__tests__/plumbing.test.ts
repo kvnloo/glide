@@ -128,20 +128,23 @@ describe('Disposables', () => {
 })
 
 describe('readLaunchEnv', () => {
-  it('reads every launch variable, trimming the ones the launcher passes through', () => {
+  it("reads the launcher's spec, trimming the strings a user typed", () => {
     const env = readLaunchEnv(
       {
-        HERMES_TERN_CREATE: '{"model":"m","yolo":true}',
-        HERMES_TERN_CWD: '/work',
         HERMES_TERN_EVENT_LOG: '/tmp/events.jsonl',
-        HERMES_TERN_HERMES: '{"argv":["/py","-m","hermes_cli.main"],"env":{"PYTHONPATH":"/src"}}',
-        HERMES_TERN_IMAGE: ' /tmp/shot.png\n',
-        HERMES_TERN_LAUNCH_CWD: '/home/me/project',
-        HERMES_TERN_QUERY: '  what is this?  ',
-        HERMES_TERN_RESTORED: 'root-1',
-        HERMES_TERN_RESUME: ' 20260101_abc ',
-        HERMES_TERN_SESSION_CWD: ' /work/tree ',
-        HERMES_TERN_TOOL_PROGRESS: 'verbose',
+        HERMES_TERN_LAUNCH: JSON.stringify({
+          create: { model: 'm', yolo: true },
+          cwd: '/work',
+          hermes: ['/hermes'],
+          image: ' /tmp/shot.png\n',
+          pane_cwd: '/home/me/project',
+          query: '  what is this?  ',
+          restored: true,
+          resume: ' 20260101_abc ',
+          session_cwd: ' /work/tree ',
+          session_file: '/tmp/hermes-tern-session-1.json',
+          tool_progress: 'verbose'
+        }),
         HOME: '/home/me',
         TERN_PANE: ' 34505767256143 '
       },
@@ -152,7 +155,7 @@ describe('readLaunchEnv', () => {
       create: { model: 'm', yolo: true },
       cwd: '/work',
       eventLog: '/tmp/events.jsonl',
-      hermes: { argv: ['/py', '-m', 'hermes_cli.main'], env: { PYTHONPATH: '/src' } },
+      hermes: ['/hermes'],
       home: '/home/me',
       image: '/tmp/shot.png',
       pane: '34505767256143',
@@ -161,12 +164,13 @@ describe('readLaunchEnv', () => {
       restored: true,
       resume: '20260101_abc',
       sessionCwd: '/work/tree',
+      sessionFile: '/tmp/hermes-tern-session-1.json',
       toolProgress: 'verbose'
     })
     expect(Object.isFrozen(env)).toBe(true)
   })
 
-  it('gives empty values for unset or unreadable variables, the process folder for the cwd, and HOME as set', () => {
+  it('gives empty values for a missing spec or field, or one of the wrong type, the process folder for the cwd, and HOME as set', () => {
     expect(readLaunchEnv({}, '/elsewhere')).toEqual({
       create: {},
       cwd: '/elsewhere',
@@ -180,11 +184,19 @@ describe('readLaunchEnv', () => {
       restored: false,
       resume: '',
       sessionCwd: '',
+      sessionFile: '',
       toolProgress: ''
     })
-    expect(readLaunchEnv({ HERMES_TERN_CREATE: '[1]', HERMES_TERN_HERMES: '{"argv":[]}' }, '/x')).toMatchObject({ create: {}, hermes: undefined })
-    // An empty HERMES_TERN_CWD is no folder; an empty HOME stays as set.
-    expect(readLaunchEnv({ HERMES_TERN_CWD: '', HOME: '' }, '/elsewhere')).toMatchObject({ cwd: '/elsewhere', home: '' })
+    const launch = (spec: unknown) => ({ HERMES_TERN_LAUNCH: JSON.stringify(spec) })
+
+    for (const hermes of [[], { argv: ['/py'] }, [1], '/hermes']) {
+      expect(readLaunchEnv(launch({ create: [1], hermes, query: 'q' }), '/x')).toMatchObject({ create: {}, hermes: undefined, query: 'q' })
+    }
+
+    expect(readLaunchEnv({ HERMES_TERN_LAUNCH: 'nope' }, '/x')).toMatchObject({ cwd: '/x', resume: '' })
+    expect(readLaunchEnv(launch(['/hermes']), '/x')).toMatchObject({ hermes: undefined })
+    // An empty cwd is no folder; an empty HOME stays as set.
+    expect(readLaunchEnv({ ...launch({ cwd: '' }), HOME: '' }, '/elsewhere')).toMatchObject({ cwd: '/elsewhere', home: '' })
   })
 
   it('reads the process environment once', () => {
@@ -233,19 +245,15 @@ describe('runInput', () => {
 describe('SurfaceHost', () => {
   it('opens the chat surface, as the chat and the subagent pane both draw it', () => {
     const tern = fakeTern({ draws: true })
-    const host = new SurfaceHost(tern.session, 'agent 1', STYLES, {
-      changed: vi.fn(), recovered: vi.fn(), report: vi.fn()
-    })
+    const host = new SurfaceHost(tern.session, 'agent 1', STYLES)
 
     expect(tern.opened).toEqual([{ id: 'hermes', mode: 'inline', role: 'omp.session', title: 'agent 1' }])
     expect(host.closed).toBe(false)
   })
 
-  it('sends the caret when it moves, and always when asked outright', async () => {
+  it('sends the caret when it moves, and always when asked outright', () => {
     const tern = fakeTern({ draws: true })
-    const host = new SurfaceHost(tern.session, 'hermes', STYLES, {
-      changed: vi.fn(), recovered: vi.fn(), report: vi.fn()
-    })
+    const host = new SurfaceHost(tern.session, 'hermes', STYLES)
 
     host.follow(INPUT_ID)
     expect(tern.focused).toEqual([])
@@ -253,14 +261,10 @@ describe('SurfaceHost', () => {
     host.follow('layer.sheet.input')
     host.follow('layer.sheet.input')
     expect(tern.focused).toEqual(['layer.sheet.input'])
-    // The real one-credit peer must ACK a caret frame before the next request.
-    await turn()
 
     host.focus(INPUT_ID)
-    await turn()
     host.focus(INPUT_ID)
     host.follow(INPUT_ID)
-    await turn()
     expect(tern.focused).toEqual(['layer.sheet.input', INPUT_ID, INPUT_ID])
   })
 })

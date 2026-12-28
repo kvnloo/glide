@@ -7,42 +7,32 @@ import type { Decor, Key } from '@stencil-hq/tern'
 
 import { append as appendHistory, load as loadHistory } from '../hermes/history.js'
 
-import { boundaryAt, lineEnd, lineStart, nextGrapheme, nextWord, prevGrapheme, prevWord } from './keys.js'
 import { listNewline, markdownDecor, type Splice, toggleMark } from './markdown.js'
 import { type Snapshot, UndoHistory } from './undo.js'
-import { VimComposer } from './vim.js'
 
 /** What a key asked the app to do beyond editing. */
 export type ComposerAction = 'submit' | null
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+const WORD = /[\p{L}\p{N}_]/u
 
 /** The prompt editor: text, caret, undo/redo, prompt history and kill ring, driven by keys and native edits. */
 export class Composer {
-  readonly vim = new VimComposer(this)
-  /** Revision of the draft, for rejecting stale external-editor results (including ABA changes). */
-  rev = 0
   #text = ''
-  #revision = 0n
   #cursor = 0
   #anchor: number | undefined
   readonly #steps = new UndoHistory()
   #kill = ''
   /** Index into history while browsing it; history.length means the draft. */
   #browse = -1
-  #draft: (Snapshot & { anchor?: number | undefined }) | undefined
+  #draft = ''
   #decor: { text: string; decor: Decor[] } = { decor: [], text: '' }
   /** Pasted text that holds `{!…}` or starts with `!`: what it says is not the user's command. */
   #pasted: string[] = []
-  #literal = false
 
   /** The draft; only the composer's own edits change it. */
   get text(): string {
     return this.#text
-  }
-
-  /** Draft mutation ticket; never infer identity from text, which may return to its old value. */
-  get revision(): bigint {
-    return this.#revision
   }
 
   /** The caret's offset in the draft. */
@@ -76,16 +66,6 @@ export class Composer {
     return this.#pasted
   }
 
-  /** Shell exclusion markers, including the whole draft when its origin is unverified. */
-  get shellPasted(): readonly string[] {
-    return this.literal && !this.#pasted.includes(this.text) ? [...this.#pasted, this.text] : this.#pasted
-  }
-
-  /** Pasted, native-edited or recalled text keeps shell syntax literal until cleared. */
-  get literal(): boolean {
-    return this.#literal && this.text.length > 0
-  }
-
   /** Up/Down are walking the prompt history (Down still has somewhere to go). */
   get browsing(): boolean {
     return this.#browse >= 0
@@ -96,42 +76,19 @@ export class Composer {
    * last draft held go with it: `pasted` names the ones `text` holds (a prompt back in the
    * composer, with the draft it went in front of).
    */
-  set(text: string, { cursor = text.length, pasted = [], literal = false }: { cursor?: number; pasted?: readonly string[]; literal?: boolean } = {}) {
+  set(text: string, { cursor = text.length, pasted = [] }: { cursor?: number; pasted?: readonly string[] } = {}) {
     this.#record({ merge: false })
     this.#text = text
     this.#cursor = clamp(cursor, text.length)
     this.#pasted = [...pasted]
-    this.#literal = Boolean(text) && (literal || pasted.length > 0)
-  }
-
-  /** Modal transitions end a typing burst without changing the text or cursor. */
-  undoBoundary() {
-    this.#steps.breakBurst()
-  }
-
-  /** Vim motion to a whole grapheme, without entering readline history at line edges. */
-  move(to: number): true {
-    return this.#move(boundaryAt(this.text, clamp(to, this.text.length)))
-  }
-
-  /** One literal paste, preserved as untrusted paste metadata across undo and submission. */
-  paste(raw: string, from = this.selection[0], to = this.selection[1]) {
-    const s = raw.replace(/\r\n?/g, '\n')
-    this.splice(from, to, s)
-    if (pastedCommand(s)) this.#pasted.push(s)
-    if (s) this.#literal = true
   }
 
   /** Clears the draft after a submit, remembering it in the prompt history. */
   take(): string {
     const text = this.text
-    this.#revision++
     appendHistory(text)
     this.#pasted = []
-    this.#literal = false
     this.#steps.clear()
-    this.vim.reset()
-    this.rev++
     this.#browse = -1
     this.#text = ''
     this.#cursor = 0
@@ -164,21 +121,14 @@ export class Composer {
    * Tern's selection anchor in its raw frame; a new line typed in a list item continues the list.
    */
   edit(ev: { from: number; to: number; text: string; cursor: number; len: number; raw?: Record<string, unknown> }) {
-    if (this.vim.enabled || ev.len !== this.text.length) {
+    if (ev.len !== this.text.length) {
       return
     }
 
     if (ev.from === ev.to && !ev.text) {
-      const cursor = clamp(ev.cursor, this.text.length)
+      this.#cursor = clamp(ev.cursor, this.text.length)
       const anchor = ev.raw?.['anchor']
-      const nextAnchor = typeof anchor === 'number' && anchor !== cursor ? clamp(anchor, this.text.length) : undefined
-
-      if (cursor !== this.#cursor || nextAnchor !== this.#anchor) {
-        this.#revision++
-      }
-
-      this.#cursor = cursor
-      this.#anchor = nextAnchor
+      this.#anchor = typeof anchor === 'number' && anchor !== this.cursor ? clamp(anchor, this.text.length) : undefined
 
       return
     }
@@ -194,8 +144,6 @@ export class Composer {
     // Native typing arrives one character per edit: those join the typing burst like keys do.
     const typed = ev.from === ev.to && [...ev.text].length === 1 && ev.text !== '\n'
     this.#replace({ cursor: ev.cursor, from: ev.from, merge: typed, s: ev.text, to: ev.to })
-    // TSP edit events do not identify typing versus paste; do not infer shell authority.
-    if (ev.text) this.#literal = true
   }
 
   undo() {
@@ -208,18 +156,15 @@ export class Composer {
 
   /** The draft as an undo step holds it: its text, caret and pastes. */
   #snapshot(): Snapshot {
-    return { cursor: this.cursor, pasted: [...this.#pasted], text: this.text, ...(this.literal ? { literal: true } : {}) }
+    return { cursor: this.cursor, pasted: [...this.#pasted], text: this.text }
   }
 
   /** Puts back the draft an undo or redo step held, if there was one, with the pastes it held. */
   #restore(step: Snapshot | undefined) {
     if (step) {
-      this.rev++
-      this.#revision++
       this.#text = step.text
       this.#cursor = step.cursor
       this.#pasted = [...step.pasted]
-      this.#literal = step.literal === true
       this.#anchor = undefined
       this.#browse = -1
     }
@@ -232,7 +177,15 @@ export class Composer {
 
     if (name === 'paste') {
       // One undo step of its own, never merged with the typing around it.
-      this.paste(key.text ?? '')
+      const s = (key.text ?? '').replace(/\r\n?/g, '\n')
+      const [from, to] = this.selection
+
+      this.splice(from, to, s)
+
+      // After the splice, so the step it saved holds the pastes from before this one.
+      if (pastedCommand(s)) {
+        this.#pasted.push(s)
+      }
 
       return true
     }
@@ -475,7 +428,7 @@ export class Composer {
         return true
       }
 
-      this.#draft = { ...this.#snapshot(), anchor: this.anchor }
+      this.#draft = this.text
       this.#browse = items.length
     }
 
@@ -486,28 +439,21 @@ export class Composer {
     }
 
     this.#browse = at
-    this.#revision++
-    const draft = at === items.length ? this.#draft : undefined
-    const text = draft?.text ?? items[at] ?? ''
+    const text = at === items.length ? this.#draft : (items[at] ?? '')
 
     if (at === items.length) {
       this.#browse = -1
     }
 
-    ++this.#revision
     this.#text = text
-    this.#cursor = draft?.cursor ?? text.length
-    this.#anchor = draft?.anchor
-    this.#pasted = draft ? [...draft.pasted] : []
-    this.#literal = draft ? draft.literal === true : true
-    this.rev++
+    this.#cursor = text.length
+    this.#anchor = undefined
 
     return true
   }
 
   #move(to: number): true {
     if (to !== this.cursor || this.anchor !== undefined) {
-      this.#revision++
       this.#cursor = clamp(to, this.text.length)
       this.#anchor = undefined
       this.#steps.breakBurst()
@@ -541,9 +487,6 @@ export class Composer {
 
   /** Saves an undo step; typing bursts merge into one. Every edit runs it, so it also ends a history walk. */
   #record({ merge }: { merge: boolean }) {
-    if (!this.text) this.#literal = false
-    this.rev++
-    this.#revision++
     // An edited history entry is the draft now: the next Up saves it and starts from the newest entry.
     this.#browse = -1
     this.#anchor = undefined
@@ -555,6 +498,87 @@ function clamp(n: number, max: number): number {
   return Math.max(0, Math.min(max, n))
 }
 
+function lineStart(text: string, at: number): number {
+  // lastIndexOf clamps a negative start to 0, so it would find a newline at 0 from offset 0.
+  return at <= 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1
+}
+
+function lineEnd(text: string, at: number): number {
+  const i = text.indexOf('\n', at)
+
+  return i < 0 ? text.length : i
+}
+
+/** `at` when it is a grapheme boundary of `text`, else the boundary before it. */
+function boundaryAt(text: string, at: number): number {
+  if (at >= text.length) {
+    return text.length
+  }
+
+  let floor = 0
+
+  for (const { index } of graphemes.segment(text)) {
+    if (index > at) {
+      break
+    }
+
+    floor = index
+  }
+
+  return floor
+}
+
+function prevGrapheme(text: string, at: number): number {
+  let prev = 0
+
+  for (const { index } of graphemes.segment(text)) {
+    if (index >= at) {
+      break
+    }
+
+    prev = index
+  }
+
+  return prev
+}
+
+function nextGrapheme(text: string, at: number): number {
+  for (const { index, segment } of graphemes.segment(text)) {
+    if (index >= at) {
+      return index + segment.length
+    }
+  }
+
+  return text.length
+}
+
+function prevWord(text: string, at: number): number {
+  let i = at
+
+  while (i > 0 && !WORD.test(text[i - 1] ?? '')) {
+    i--
+  }
+
+  while (i > 0 && WORD.test(text[i - 1] ?? '')) {
+    i--
+  }
+
+  return i
+}
+
+function nextWord(text: string, at: number): number {
+  let i = at
+
+  while (i < text.length && !WORD.test(text[i] ?? '')) {
+    i++
+  }
+
+  while (i < text.length && WORD.test(text[i] ?? '')) {
+    i++
+  }
+
+  return i
+}
 
 /** Text that would run a command if typed: a `{!cmd}`, or a leading `!`. */
 export function pastedCommand(text: string): boolean {

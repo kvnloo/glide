@@ -12,7 +12,7 @@ import type {
   VaultSaveLoginRequestParams,
   VaultUnlockRequestParams
 } from '@hermes/shared/gateway-events'
-import type { ServerRequest } from '@hermes/shared/json-rpc-channel'
+import type { ServerRequest } from '../wire/requests.js'
 
 import { type RequestOf, serverRequest, type Unread } from '../wire/requests.js'
 
@@ -35,9 +35,13 @@ export interface Question {
   qid: string
   question: string
   choices: string[]
-  /** Optional host-provided descriptions of Ripple-style choice rows, by index. */
-  previews?: string[]
   multi: boolean
+}
+
+/** Where one asked question sits in its clarify call: question `index` (from 0) of `total`. */
+export interface QuestionPlace {
+  index: number
+  total: number
 }
 
 /** clarify's questions (none: nothing to ask), with the answers already locked on a replay. */
@@ -46,6 +50,11 @@ export interface ClarifyPrompt {
   req: ServerRequest
   questions: Question[]
   answers: Record<string, string | null>
+  /**
+   * The shared gateway asks a call's questions one card at a time: this card's place among them,
+   * when the call asks more than one (hermes/sharedPrompts.ts finds it).
+   */
+  place: QuestionPlace | undefined
 }
 
 /** The methods that ask for one value typed into a field (two for a login). */
@@ -79,41 +88,6 @@ const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x: unknown): x is string => typeof x === 'string') : [])
 
-/**
- * The legacy wire sends labels. Ripple's ControlOption also permits a host-authored detail;
- * read only its display fields here and continue to answer with the label, not an action or id.
- * Original schema/provenance: kvnloo/hermes-tern#56, Ripple fast-controls at d160863.
- */
-function clarifyChoice(value: unknown): { label: string; detail: string } | undefined {
-  if (typeof value === 'string') {
-    return { detail: '', label: value }
-  }
-
-  if (!value || typeof value !== 'object' || !('label' in value) || typeof value.label !== 'string' || !value.label.trim()) {
-    return undefined
-  }
-
-  return { detail: 'detail' in value && typeof value.detail === 'string' ? value.detail : '', label: value.label }
-}
-
-function clarifyChoices(raw: unknown): { labels: string[]; previews: string[] } {
-  const labels: string[] = []
-  const previews: string[] = []
-
-  const items: unknown[] = Array.isArray(raw) ? raw : []
-
-  for (const item of items) {
-    const choice = clarifyChoice(item)
-
-    if (choice) {
-      labels.push(choice.label)
-      previews.push(choice.detail)
-    }
-  }
-
-  return { labels, previews }
-}
-
 /** The approval answers this frontend knows: an offered choice outside them is dropped. */
 const APPROVAL_CHOICES: ReadonlySet<string> = new Set<ApprovalChoice>(['once', 'session', 'always', 'deny'])
 
@@ -132,7 +106,13 @@ export function parsePrompt(req: ServerRequest): PromptRequest | undefined {
       return approvalOf(req, known)
 
     case 'clarify':
-      return { answers: lockedAnswers(known.params.answers), kind: 'clarify', questions: questionsOf(known.params.questions), req }
+      return {
+        answers: lockedAnswers(known.params.answers),
+        kind: 'clarify',
+        place: placeOf(req.params['place']),
+        questions: questionsOf(known.params.questions),
+        req
+      }
 
     case 'sudo':
 
@@ -193,12 +173,24 @@ export function questionsOf(raw: unknown): Question[] {
 
     const question = text(q.question).trim()
 
-    const { labels, previews } = clarifyChoices('choices' in q ? q.choices : undefined)
-
     return question
-      ? [{ choices: labels, ...(previews.some(Boolean) ? { previews } : {}), multi: 'multi_select' in q && q.multi_select === true, qid: text(q.qid), question }]
+      ? [{ choices: 'choices' in q ? strings(q.choices) : [], multi: 'multi_select' in q && q.multi_select === true, qid: text(q.qid), question }]
       : []
   })
+}
+
+/** A card's place in its call: two whole numbers, the index inside the total, of a call asking more than one. */
+function placeOf(raw: unknown): QuestionPlace | undefined {
+  if (!raw || typeof raw !== 'object') {
+    return undefined
+  }
+
+  const index: unknown = Reflect.get(raw, 'index')
+  const total: unknown = Reflect.get(raw, 'total')
+
+  return Number.isInteger(index) && Number.isInteger(total) && typeof index === 'number' && typeof total === 'number' && total > 1 && index >= 0 && index < total
+    ? { index, total }
+    : undefined
 }
 
 /** The answers a replay says the server already locked (a string, or null for skipped). */

@@ -19,7 +19,7 @@ import type { BusyMode } from '../turn/serverQueue.js'
 
 import { FakeGateway, settle } from './fakes.js'
 
-process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'glide-session-'))
+process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'hermes-tern-session-'))
 
 const a = liveSessionId('a')
 const b = liveSessionId('b')
@@ -150,27 +150,19 @@ function recordingHost() {
   const host: AdoptHost = {
     activity: { busy: null, endCompaction: rec('activity.endCompaction'), set: rec('activity.set') },
     agents: { adopt: sid => void log.push(`agents.adopt ${sid}`), scan: rec('agents.scan') },
-    btw: { adopt: sid => void log.push(`btw.adopt ${sid}`) },
     automation: { adopt: sid => void log.push(`automation.adopt ${sid}`) },
     changed: rec('changed'),
     connect: { restore: rec('connect.restore'), watch: rec('connect.watch') },
-    controls: { adopt: rec('controls.adopt') },
-    factory: { adopt: sid => void log.push(`factory.adopt ${sid}`) },
     forgetStatusNote: rec('forgetStatusNote'),
-    hud: { adopt: sid => void log.push(`hud.adopt ${sid}`) },
     imageLanded: rec('imageLanded'),
     markPane: id => void log.push(`markPane ${id}`),
     markViewer: (now, before) => void log.push(`markViewer ${durable(now)} ${durable(before)}`),
-    media: { invalidate: rec('media.invalidate'), showAll: rec('media.showAll') },
-    mediaDelivery: { clear: rec('mediaDelivery.clear') },
+    media: { showAll: rec('media.showAll') },
     notices: { reset: rec('notices.reset') },
-    operations: { adopt: sid => void log.push(`operations.adopt ${sid}`) },
     processes: { poke: rec('processes.poke') },
     prs: { adopt: rec('prs.adopt') },
     queue: { server: { reset: rec('queue.reset') } },
     readBusyMode: rec('readBusyMode'),
-    readShortcuts: rec('readShortcuts'),
-    readVimPreference: rec('readVimPreference'),
     restoreCompactions: rec('restoreCompactions'),
     reportCwd: rec('reportCwd'),
     sheets: { dropAll: rec('sheets.dropAll') },
@@ -178,12 +170,10 @@ function recordingHost() {
     showThoughts: sid => void log.push(`showThoughts ${sid}`),
     state: new RecordingState(log),
     title: { adopt: title => void log.push(`title.adopt ${title}`) },
-    todoHud: { adopt: sid => void log.push(`todoHud.adopt ${sid}`) },
     transcript: {
       get entries() {
         return transcript.entries
       },
-      currentTodos: () => transcript.currentTodos(),
       inflight: rec('transcript.inflight'),
       load: rec('transcript.load'),
       reset: ({ session }) => void log.push(`transcript.reset ${session}`)
@@ -211,18 +201,11 @@ describe('adoptSteps', () => {
 
     expect(log).toEqual([
       'ref b',
-      'btw.adopt b',
-      'operations.adopt b',
       // Another session: the transcript starts over at once, and the last one's sheets and busy-input mode go.
-      'mediaDelivery.clear',
-      // Every transcript adoption expires the last one's image loads first.
-      'media.invalidate',
       'transcript.reset other',
       'sheets.dropAll',
       'busyMode queue',
       'readBusyMode',
-      'readShortcuts',
-      'readVimPreference',
       'queue.reset',
       'showThoughts b',
       'markViewer sb sa',
@@ -241,14 +224,11 @@ describe('adoptSteps', () => {
       'agents.scan',
       'media.showAll',
       'restoreCompactions',
-      'todoHud.adopt sb',
-      'hud.adopt sb',
+      // Held prompts for another session go back after the history, so their notice stays.
       'processes.poke',
       'connect.watch',
-      'controls.adopt',
       'prs.adopt',
       'sidebar.adopt b',
-      'factory.adopt b',
       'automation.adopt b',
       'transcript.inflight',
       // A connect card the session still waits on, on its running call.
@@ -264,43 +244,12 @@ describe('adoptSteps', () => {
 
     adoptAll(adoptSteps(host), { previous: host.state.ref, r: { session_id: 'a' }, ref: { live: a, stored: storedSessionId('sa') } })
 
-    // Reconnecting to the same runtime session still reloads gateway-owned shortcuts.
-    // It does not discard sheets or replay history that the snapshot does not provide.
-    expect(log).toEqual([
-      'ref a',
-      'btw.adopt a',
-      'operations.adopt a',
-      'mediaDelivery.clear',
-      'media.invalidate',
-      'transcript.reset same',
-      'readBusyMode',
-      'readShortcuts',
-      'readVimPreference',
-      'queue.reset',
-      'showThoughts a',
-      'markViewer sa sa',
-      'markPane sa',
-      'info',
-      'usage',
-      'title.adopt undefined',
-      'reportCwd',
-      'activity.set',
-      'notices.reset',
-      'activity.endCompaction',
-      'forgetStatusNote',
-      'agents.adopt a',
-      'todoHud.adopt sa',
-      'hud.adopt sa',
-      'processes.poke',
-      'connect.watch',
-      'controls.adopt',
-      'prs.adopt',
-      'sidebar.adopt a',
-      'factory.adopt a',
-      'automation.adopt a',
-      'connect.restore',
-      'changed'
-    ])
+    expect(log).not.toContain('sheets.dropAll')
+    expect(log).not.toContain('busyMode queue')
+    expect(log).not.toContain('transcript.load')
+    expect(log).not.toContain('transcript.inflight')
+    expect(log.slice(0, 4)).toEqual(['ref a', 'transcript.reset same', 'readBusyMode', 'queue.reset'])
+    expect(log.at(-1)).toBe('changed')
   })
 })
 
@@ -326,7 +275,6 @@ function lifecycle() {
       drain: () => void log.push('drain'),
       gw: gw.client,
       launch: { create: {}, paneCwd: '', restored: false, resume: '', sessionCwd: '' },
-      operations: { adopt: () => undefined },
       rename: () => Promise.resolve(),
       request: req => void log.push(`request ${req.id}`),
       sheets: { dropShared: () => undefined },

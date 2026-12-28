@@ -4,45 +4,35 @@
 // What it shows is data (DockContext, view/dockModel.ts builds it); what its
 // buttons do is DockActions, bound once.
 
-import type { EditEvent, ImageProps, JSX, SendEvent, Tone } from '@stencil-hq/tern'
+import type { EditEvent, JSX, SendEvent, Tone } from '@stencil-hq/tern'
 
-import { agentHovercard } from '../agents/tiles.js'
-import type { BtwNotice } from '../btw.js'
 import type { Pill } from '../chrome/hud.js'
 import type { Reconnecting } from '../chrome/reconnect.js'
 import { assertNever, optional } from '../core/assert.js'
 import { plural } from '../core/text.js'
 import type { ComposerImage } from '../draft/attachments.js'
 import type { Composer } from '../draft/composer.js'
-import type { Subagent, Todo } from '../model.js'
+import type { Todo } from '../model.js'
 import { type ChartEntry, glance, glanceSpans, hovercard, latest, miniSpark, summary } from '../processes/widgets/view.js'
-import type { ContextWindow } from '../session/context.js'
 import { DEFAULT_EFFORT, effortText } from '../session/effort.js'
 import { COMPACTING_LABEL } from '../status.js'
 import { todoProgress } from '../transcript/todos.js'
 import type { QueuedRow } from '../turn/queue.js'
 
 import { type AutomationLine, automationNode, reconnectNode } from './automation.js'
-import { btwNoticesNode } from './btwNotices.js'
-import { type DictationActions, dictationRow, type DictationView, micButton } from './dictation.js'
-import { imageChip } from './image-chip.js'
-import { contextMeter, type ContextView } from './context.js'
 import { queuedNode } from './queued.js'
-import { statusNotices } from './statusNotice.js'
+import { compact } from './time.js'
 import { todoPanelNode } from './todos.js'
-import { pressable } from './ui/button.js'
-import { workingRow } from './ui/live.js'
+import { type DockTray, type TrayActions, trayNode } from './tray.js'
+import { waitingAgentsRow, workingRow } from './ui/live.js'
 import { pill } from './ui/pill.js'
 
 /** What the dock shows, by part; dockModel() builds it each frame. */
 export interface DockContext {
   readonly now: number
-  readonly orb?: ImageProps | undefined
   /** What holds the session: the working row's state. */
   readonly activity: DockActivity
   readonly composer: DockComposer
-  /** Session- and thread-bound BTW completion notices, above the unchanged main composer. */
-  readonly btwNotices: readonly BtwNotice[]
   /** The model and reasoning effort on the composer's bar. */
   readonly route: DockRoute
   /** The lines and pills between the queue and the composer. */
@@ -50,6 +40,8 @@ export interface DockContext {
   readonly queue: DockQueue
   /** The status strip under the composer. */
   readonly status: StatusLine
+  /** Native Tern `omp.tray` cards over the composer when the `tray` feature is active. */
+  readonly tray?: DockTray | undefined
 }
 
 /**
@@ -58,8 +50,17 @@ export interface DockContext {
  */
 export type DockActivity =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'turn'; readonly since: object; readonly startedAt: number; readonly label: string }
+  | {
+      readonly kind: 'turn'
+      readonly since: object
+      readonly startedAt: number
+      readonly label: string
+      /** The step the label names, when it is not the turn's first: its own age beside the turn's. */
+      readonly step?: { readonly since: object; readonly startedAt: number }
+    }
   | { readonly kind: 'compacting'; readonly since: object; readonly startedAt: number }
+  /** No turn runs, and the session's background agents still do. */
+  | { readonly kind: 'agents'; readonly count: number; readonly since: object; readonly startedAt: number }
 
 /** The composer: the draft, what Tern's editor shows over it, and the images the prompt carries. */
 export interface DockComposer {
@@ -71,8 +72,6 @@ export interface DockComposer {
   readonly ghost?: string | undefined
   /** Images the next prompt carries, as chips in the composer: a thumbnail (a click opens it large) and a remove button. */
   readonly attachments: readonly ComposerImage[]
-  /** Dictation's mic on the bar and capture row, only after /voice on. */
-  readonly dictation?: DictationView | undefined
 }
 
 /** The model chip and the effort chip. */
@@ -96,8 +95,6 @@ export interface DockPills {
   readonly todos?: TodosPill | undefined
   /** Running subagents: the pill above the composer that opens the agents hub (none at 0). */
   readonly agents?: number | undefined
-  /** Active agents for the pill's live wait-frame hover card. */
-  readonly agentTiles?: readonly Subagent[] | undefined
   /** Background processes: the shells pill that opens the Background sheet. */
   readonly shells?: ShellsPill | undefined
   /** The conversation's pull requests: the PR pill that opens the Pull requests sheet. */
@@ -111,15 +108,13 @@ export interface DockPills {
 /** The prompts waiting behind the turn. */
 export interface DockQueue {
   readonly rows: readonly QueuedRow[]
-  readonly hint: string
+  readonly start?: number
   /** A turn runs, so a row's Steer can inject it. */
   readonly canSteer: boolean
 }
 
 /** What the dock's buttons and fields do. Bound once: none of them depends on the frame. */
-export interface DockActions extends DictationActions {
-  onBtwView(notice: BtwNotice): void
-  onBtwDismiss(notice: BtwNotice): void
+export interface DockActions extends TrayActions {
   /** Native editing: Tern replaced a range of the composer's text. */
   onEdit(ev: EditEvent): void
   /** Tern submitted text into the composer (`send` feature). */
@@ -127,16 +122,17 @@ export interface DockActions extends DictationActions {
   onSubmit(): void
   onUndo(): void
   onInterrupt(): void
-  /** Only the main session has context usage; the subagent watch pane has none. */
-  onContext?(view: ContextView): void
   onModel(): void
   onEffort(): void
   /** The effort pill's context menu, by action: choose a level, save the current one as the default. */
   readonly onEffortMenu?: Readonly<Record<string, () => void>> | undefined
   /** Pull the queued prompt at `index` back into the composer. */
   onQueueEdit(index: number): void
+  onQueuePage?(start: number): void
   /** Inject the queued prompt at `index` into the running turn; offered only while the queue's `canSteer`. */
   onQueueSteer(index: number): void
+  /** Discard the turn at `index` whose outcome is unknown, so the prompts queued behind it run. */
+  readonly onQueueDiscard?: ((index: number) => void) | undefined
   /** Drop the composer's image chip at `index`. */
   onRemoveAttachment(index: number): void
   onAgents(): void
@@ -146,8 +142,6 @@ export interface DockActions extends DictationActions {
   onTodos(): void
   onGoal(): void
   onLoop(): void
-  /** Inspect the gateway's retained notices. */
-  onNotices?(): void
 }
 
 /** The agent's todo list as a pill: a ring that fills as items are done, and the one under way. */
@@ -162,7 +156,7 @@ export interface StatusLine {
   readonly branch: string
   readonly tokens?: number | undefined
   /** The context window's use; also the composer's hairline. */
-  readonly context?: ContextWindow | undefined
+  readonly context?: { readonly used: number; readonly max: number } | undefined
   /** Times the context was compressed this session (Ink's `cmp N`). */
   readonly compressions?: number | undefined
   readonly cost?: number | undefined
@@ -170,8 +164,6 @@ export interface StatusLine {
   readonly rates?: { readonly cache?: number | undefined; readonly tps?: number | undefined } | undefined
   /** The gateway's newest out-of-band notice (credits, a slow start), in its tone. */
   readonly notice?: { text: string; tone: 'error' | 'info' | 'success' | 'warning' } | undefined
-  readonly otherError?: { text: string } | undefined
-  readonly noticeCount?: number | undefined
 }
 
 /** The PR pill: the newest linked PR, or how many there are, toned by their checks. */
@@ -192,21 +184,7 @@ export interface ShellsPill {
 }
 
 /** The `dock` region's nodes: the working row, the queued prompts and the composer. */
-/** Agent-mounted widgets around the composer (glideui/widgets.tsx), drawn by the caller. */
-export interface DockSlots {
-  readonly above?: readonly JSX.Element[]
-  readonly ring?: readonly JSX.Element[]
-  readonly below?: readonly JSX.Element[]
-  /** An empty chat with the composer centred (glide_ui_style composer: center): a spacer under it, holding the below widgets, lifts it mid-pane. */
-  readonly lift?: boolean
-}
-
-/** The sidebar slot's widgets, docked at the pane's right edge as the aside (only while no other aside is open). */
-export function widgetAside(nodes: readonly JSX.Element[]): JSX.Element | null {
-  return nodes.length ? <col gap="sm" key="layer.widgets" role="glide.aside">{nodes}</col> : null
-}
-
-export function dockNodes(cx: DockContext, on: DockActions, slots: DockSlots = {}): JSX.Element[] {
+export function dockNodes(cx: DockContext, on: DockActions): JSX.Element[] {
   const nodes: JSX.Element[] = []
   const { activity, pills: p } = cx
   const busy = activity.kind === 'turn'
@@ -220,39 +198,28 @@ export function dockNodes(cx: DockContext, on: DockActions, slots: DockSlots = {
   }
 
   if (cx.queue.rows.length) {
-    nodes.push(queuedNode(cx.queue.rows, { edit: on.onQueueEdit, steer: cx.queue.canSteer ? on.onQueueSteer : undefined }))
+    nodes.push(queuedNode(cx.queue.rows, { discard: on.onQueueDiscard, edit: on.onQueueEdit, page: on.onQueuePage, steer: cx.queue.canSteer ? on.onQueueSteer : undefined }, cx.queue.start))
   }
-
-  if (cx.btwNotices.length) {
-    nodes.push(
-      btwNoticesNode(cx.btwNotices, on)
-    )
-  }
-
   if (p.todos?.open) {
     nodes.push(todoPanelNode(p.todos.list))
   }
-
   const reconnect = reconnectNode(p.reconnecting, cx.now)
-
   if (reconnect) {
     nodes.push(reconnect)
   }
-
   const automation = automationNode(p.automation && { ...p.automation, onGoal: on.onGoal, onLoop: on.onLoop }, cx.now, p.focused)
-
   if (automation) {
     nodes.push(automation)
   }
-
+  const tray = cx.tray ? trayNode(cx.tray, on) : null
   const pills = [
     // While a turn runs the todo pill rides the working line instead.
     p.todos && !busy ? todosPillNode(p.todos, on.onTodos, p.focused === 'todos') : null,
-    p.agents ? agentsPill(p.agents, p.agentTiles ?? [], cx.now, on.onAgents, p.focused === 'agents') : null,
-    p.shells && (p.shells.running || p.shells.exited) ? shellsPill(p.shells, on.onShells, p.focused === 'shells') : null,
+    // When Tern's native `omp.tray` is active, it carries agents and background shells directly.
+    !tray && p.agents ? agentsPill(p.agents, on.onAgents, p.focused === 'agents') : null,
+    !tray && p.shells && (p.shells.running || p.shells.exited) ? shellsPill(p.shells, on.onShells, p.focused === 'shells') : null,
     p.prs ? prsPillNode(p.prs, on.onPrs, p.focused === 'prs') : null
   ].filter(n => n !== null)
-
   if (pills.length) {
     nodes.push(
       <row key="agents" role="omp.hud">
@@ -261,14 +228,10 @@ export function dockNodes(cx: DockContext, on: DockActions, slots: DockSlots = {
       </row>
     )
   }
-
-  // A role-less dock column takes Tern's reader measure for its children, so widgets line up with the composer.
-  if (slots.above?.length) nodes.push(<col key="glide.above"><col gap="sm" key="w" role="glide.dock">{slots.above}</col></col>)
-  nodes.push(composerNode(cx, on, slots.ring))
-  // Lifted, the below-composer widgets hang in the spacer, so the composer itself sits mid-pane whatever they hold.
-  const below = slots.below?.length ? <col gap="sm" key="w" role="glide.dock">{slots.below}</col> : null
-  if (slots.lift) nodes.push(<col key="glide.below"><col key="lift" role="glide.lift">{below ?? <spacer key="s" size="none" />}</col></col>)
-  else if (below) nodes.push(<col key="glide.below">{below}</col>)
+  if (tray) {
+    nodes.push(tray)
+  }
+  nodes.push(composerNode(cx, on), statusLine(cx, on))
 
   return nodes
 }
@@ -281,6 +244,9 @@ function activityNode(a: Exclude<DockActivity, { kind: 'idle' }>, cx: DockContex
 
     case 'compacting':
       return compactingNode(a, cx.now)
+
+    case 'agents':
+      return waitingAgentsRow({ ...a, now: cx.now, onOpen: on.onAgents })
 
     default:
       return assertNever(a, 'dock activity')
@@ -311,7 +277,6 @@ function todosPillNode(t: TodosPill, onToggle: () => void, focused: boolean): JS
     ],
     focused,
     key: 'todos',
-    name: `Todos, ${done} of ${total} done`,
     onClick: onToggle,
     seg: 'hermes.todos.pill',
     title: t.open ? 'Hide the todo list' : 'Show the todo list'
@@ -319,10 +284,86 @@ function todosPillNode(t: TodosPill, onToggle: () => void, focused: boolean): JS
 }
 
 /**
+ * The flat strip under everything (hermes-for-tern's console bar): the brand, the session's title
+ * and branch on the left; tokens, context, cache, speed, cost and the send or stop key on the right.
+ */
+function statusLine(cx: DockContext, on: DockActions): JSX.Element {
+  const s = cx.status
+  const context = s.context && s.context.max > 0 ? s.context.used / s.context.max : undefined
+
+  return (
+    <status key="statusline" role="hermes.statusline">
+      <seg key="brand" priority={9} role="hermes.statusline.brand" spans={[{ t: '☤ hermes' }]} />
+      {s.title ? <seg key="title" priority={3} spans={[{ t: s.title }]} title={s.title} /> : null}
+      {s.notice ? (
+        <seg
+          key="notice"
+          priority={6}
+          {...optional('role', s.notice.tone === 'info' ? undefined : `hermes.statusline.${s.notice.tone === 'warning' ? 'warn' : s.notice.tone === 'error' ? 'bad' : 'good'}`)}
+          spans={[{ t: s.notice.text }]}
+          title={s.notice.text}
+        />
+      ) : null}
+      {s.branch ? (
+        <seg icon="git-branch" key="git" priority={4} spans={[{ s: 'statusLineGitClean', t: s.branch }]} title={`Branch ${s.branch}`} />
+      ) : null}
+      {s.tokens ? <seg key="tokens" priority={2} side="right" spans={[{ t: `${s.tokens.toLocaleString()} tokens` }]} /> : null}
+      {context !== undefined ? (
+        <seg
+          key="context"
+          priority={5}
+          {...optional('role', context >= 0.85 ? 'hermes.statusline.bad' : context >= 0.6 ? 'hermes.statusline.warn' : undefined)}
+          side="right"
+          spans={[{ t: `${Math.round(context * 100)}% context` }]}
+          title="/usage shows the breakdown"
+        />
+      ) : null}
+      {s.compressions ? (
+        <seg
+          key="compressions"
+          priority={2}
+          {...optional('role', s.compressions >= 10 ? 'hermes.statusline.bad' : s.compressions >= 5 ? 'hermes.statusline.warn' : undefined)}
+          side="right"
+          spans={[{ t: `cmp ${s.compressions}` }]}
+          title="Times the context was compressed this session"
+        />
+      ) : null}
+      {s.rates?.cache !== undefined ? (
+        <seg
+          icon="cache"
+          key="cache"
+          priority={1}
+          side="right"
+          spans={[{ t: `${Math.round(s.rates.cache)}%` }]}
+          title="Prompt tokens served from the provider's cache, this session"
+        />
+      ) : null}
+      {s.rates?.tps ? (
+        <seg
+          icon="fast"
+          key="tps"
+          priority={1}
+          side="right"
+          spans={[{ t: `${Math.round(s.rates.tps)} t/s` }]}
+          title="Output tokens per second over the recent model calls"
+        />
+      ) : null}
+      {s.cost ? <seg key="cost" priority={3} side="right" spans={[{ t: `$${s.cost.toFixed(2)}` }]} title="Session cost" /> : null}
+      <seg key="newline" priority={1} side="right" spans={[{ s: 'muted', t: '⇧⏎ newline' }]} />
+      {cx.activity.kind === 'turn' ? (
+        <seg key="action" onClick={on.onInterrupt} priority={10} role="hermes.statusline.stop" side="right" spans={[{ t: 'esc esc stop' }]} />
+      ) : (
+        <seg key="action" onClick={on.onSubmit} priority={10} role="hermes.statusline.send" side="right" spans={[{ t: '⏎ send' }]} />
+      )}
+    </status>
+  )
+}
+
+/**
  * omp's agents pill: a click (or ⌥A) opens the hub. Keyed so updates keep its node and its
  * entrance plays once. The content sits in an `omp.hud.seg`, omp's padded, hoverable pill part.
  */
-function agentsPill(running: number, agents: readonly Subagent[], now: number, onOpen: () => void, focused: boolean): JSX.Element {
+function agentsPill(running: number, onOpen: () => void, focused: boolean): JSX.Element {
   return pill({
     children: [
       <icon key="icon" name="users" />,
@@ -330,9 +371,7 @@ function agentsPill(running: number, agents: readonly Subagent[], now: number, o
       <text key="text" text={`${plural(running, 'agent')} running`} wrap="none" />
     ],
     focused,
-    hovercard: agentHovercard(agents, now),
     key: 'pill',
-    name: `${plural(running, 'agent')} running`,
     onClick: onOpen,
     title: 'Agents  ⌥A'
   })
@@ -349,7 +388,7 @@ function shellsPill(s: ShellsPill, onOpen: () => void, focused: boolean): JSX.El
   const charts = live ? (s.charts ?? []) : []
   const fresh = latest(charts)?.view
   const figure = fresh && glance(fresh)
-  const title = ['Background processes  ⌥J', ...charts.map(c => `${c.process.id}  ${summary(c.view)}`)].join('\n')
+  const title = ['Background tasks (the cards marked background)  ⌥J', ...charts.map(c => `${c.process.id}  ${summary(c.view)}`)].join('\n')
   const card = hovercard(charts)
 
   return pill({
@@ -367,7 +406,6 @@ function shellsPill(s: ShellsPill, onOpen: () => void, focused: boolean): JSX.El
     focused,
     hovercard: card,
     key: 'shells',
-    name: `${plural(n, 'shell')}${live ? ' running' : ' exited'}`,
     onClick: onOpen,
     title
   })
@@ -379,7 +417,6 @@ function prsPillNode(p: PrsPill, onOpen: () => void, focused: boolean): JSX.Elem
     children: [<icon key="icon" name="merge" {...optional('tone', p.tone === 'muted' ? undefined : p.tone)} />, <text key="text" text={p.text} wrap="none" />],
     focused,
     key: 'prs',
-    name: `Pull requests: ${p.text}`,
     onClick: onOpen,
     title: 'Pull requests  ⌥P'
   })
@@ -405,19 +442,15 @@ function workingNode(busy: Extract<DockActivity, { kind: 'turn' }>, cx: DockCont
     now: cx.now,
     since: busy.since,
     startedAt: busy.startedAt,
+    ...(busy.step ? { step: busy.step } : {}),
     trailing: [
       <row grow={1} key="fill" />,
       cx.pills.todos ? todosPillNode(cx.pills.todos, on.onTodos, false) : null,
-      // The role on the button: Tern hides omp's working-row Stop (the composer has one), and a
-      // hidden button must not keep a place in the focus order.
-      pressable(
-        { key: 'stop', name: 'Stop', onClick: on.onInterrupt, role: 'omp.working.stop' },
-        <row align="center" gap="xs" key="face" title="Stop  esc esc">
-          <kbd key="k" keys={['esc']} />
-          <kbd key="k2" keys={['esc']} />
-          <text key="t" text="Stop" />
-        </row>
-      )
+      <row align="center" gap="xs" key="stop" onClick={on.onInterrupt} role="omp.working.stop" title="Stop  esc esc">
+        <kbd key="k" keys={['esc']} />
+        <kbd key="k2" keys={['esc']} />
+        <text key="t" text="Stop" />
+      </row>
     ]
   })
 }
@@ -456,43 +489,35 @@ function effortChip(r: DockRoute, on: DockActions): JSX.Element {
   )
 }
 
-/** The composer; `ring` (the composer-ring widget) is drawn on its edge. */
-function composerNode(cx: DockContext, on: DockActions, ring?: readonly JSX.Element[]): JSX.Element {
-  const { draft, attachments, dictation } = cx.composer
+function composerNode(cx: DockContext, on: DockActions): JSX.Element {
+  const { draft, attachments } = cx.composer
   const { route } = cx
-  const turbo = route.fast === 'ultrafast'
   const busy = cx.activity.kind === 'turn'
 
   return (
     <col key="composer" role="omp.editor">
-      {ring?.length ? ring : null}
-      {busy ? <row key="streak" role={turbo ? 'hermes.streak.turbo' : 'hermes.streak'} /> : null}
-      {on.onContext ? contextMeter(cx.status.context, on.onContext) : null}
+      {busy ? <row key="streak" role="hermes.streak" /> : null}
+      {contextMeter(cx.status.context)}
       <row gap="sm" hidden={!attachments.length} key="chips" role="omp.composer.chips" wrap>
         {attachments.map((a, i) => imageChip(a, i, on.onRemoveAttachment))}
       </row>
-      {dictation ? dictationRow(dictation, on) : null}
       <row align="start" gap="sm" key="line" role="omp.composer.line">
-        {cx.orb ? <image key="orb" role="hermes.agent.orb" {...cx.orb} /> : null}
         <editor
           key="input"
-          {...optional('anchor', draft.vim.enabled ? draft.vim.selection.anchor : draft.anchor)}
-          cursor={draft.vim.enabled ? draft.vim.selection.cursor : draft.cursor}
-          {...optional('mode', draft.vim.nativeMode)}
+          {...optional('anchor', draft.anchor)}
+          cursor={draft.cursor}
           decor={draft.decor}
           {...optional('ghost', cx.composer.ghost || undefined)}
           maxLines={18}
           onEdit={on.onEdit}
           onSend={on.onSend}
           onUndo={on.onUndo}
-          placeholder={cx.composer.placeholder}
+          placeholder={cx.composer.ghost ? '' : cx.composer.placeholder}
           sendable={cx.composer.ready}
           text={draft.text}
+          {...optional('typeahead', !cx.composer.ready || undefined)}
         />
       </row>
-      {draft.literal && (/^\s*!/.test(draft.text) || /^\s*\/\S+\s+!/.test(draft.text) || draft.text.includes('{!')) ? (
-        <text key="literal" role="hermes.composer.literal" spans={[{ s: 'warning', t: 'Shell syntax is sent as text because its origin is unverified.' }]} wrap="word" />
-      ) : null}
       <row align="center" gap="sm" key="bar" role="omp.composer.bar">
         {route.model ? (
           <row
@@ -501,34 +526,70 @@ function composerNode(cx: DockContext, on: DockActions, ring?: readonly JSX.Elem
             key="model"
             onClick={on.onModel}
             role="omp.composer.model"
-            title={`Model: ${route.model}${route.fast ? ` · ${turbo ? 'Turbo (ultrafast)' : 'fast'} mode (priority processing, billed higher; /fast turns it off)` : ''} · click to switch`}
+            title={`Model: ${route.model}${route.fast ? ` · ${route.fast === 'ultrafast' ? 'ultrafast' : 'fast'} mode (priority processing, billed higher; /fast turns it off)` : ''} · click to switch`}
           >
             <icon key="icon" name="model" />
             <text key="name" spans={[{ t: route.model }]} wrap="none" />
             {route.fast ? <icon key="fast" name="bolt" role="hermes.composer.fast" tone="warning" /> : null}
+            {route.fast === 'ultrafast' ? <icon key="fast2" name="bolt" role="hermes.composer.fast" tone="warning" /> : null}
             <icon key="chev" name="chev" />
           </row>
         ) : null}
-        {turbo ? <text key="turbo" role="hermes.composer.turbo" spans={[{ s: 'warning', t: 'Turbo' }]} wrap="none" /> : null}
         {route.reasons !== false ? effortChip(route, on) : null}
-        {dictation ? micButton(dictation, on) : null}
-        {draft.vim.enabled ? (
-          <text key="vim" role="omp.composer.vim" spans={[{ s: 'muted', t: `${draft.vim.mode.toUpperCase()}${draft.vim.pending ? ` ${draft.vim.pending}` : ''}` }]} />
-        ) : null}
-        {/* omp's composer bar, with no strip under it: Tern puts its folder chip right before this
-            status node, so the branch follows the folder as in omp, and notices ride beside it. */}
-        <status grow={1} key="extras" role="omp.composer.extras" transparent>
-          {cx.status.branch ? (
-            <seg icon="git-branch" key="git" priority={4} role="hermes.composer.branch" spans={[{ s: 'statusLineGitClean', t: cx.status.branch }]} title={`Branch ${cx.status.branch}`} />
-          ) : null}
-          {statusNotices(cx.status, on.onNotices)}
-        </status>
-        {busy
-          ? pressable({ key: 'stop', name: 'Stop', onClick: on.onInterrupt, role: 'omp.composer.stop' }, <text key="face" text="Stop" title="Stop  esc esc" tone="error" />)
-          : pressable({ key: 'send', name: 'Send', onClick: on.onSubmit, role: 'omp.composer.send' }, <kbd key="face" keys={['enter']} title="Send  ⏎" />)}
+        {/* Tern puts its folder chip right before the composer's status node: an empty one keeps
+            the chip there and the send key at the end. */}
+        <status grow={1} key="extras" role="omp.composer.extras" transparent />
+        {busy ? (
+          <text
+            key="stop"
+            onClick={on.onInterrupt}
+            role="omp.composer.stop"
+            text="Stop"
+            title="Stop  esc esc"
+            tone="error"
+          />
+        ) : (
+          <kbd key="send" keys={['enter']} onClick={on.onSubmit} role="omp.composer.send" title="Send  ⏎" />
+        )}
       </row>
     </col>
   )
 }
 
-export { imageChip } from './image-chip.js'
+/**
+ * The context bar alone on the composer's edge, from 1% used: its % and total sat in the pills'
+ * row and collided with them; the status strip says the % and the tooltip the rest.
+ */
+function contextMeter(ctx: StatusLine['context']): JSX.Element | null {
+  const share = ctx && ctx.max > 0 ? ctx.used / ctx.max : undefined
+
+  return !ctx || share === undefined || share < 0.01 ? null : (
+    <meter
+      key="context"
+      role="omp.composer.context"
+      style="bar"
+      thresholds={{ bad: 0.85, warn: 0.6 }}
+      title={`Context ${Math.round(share * 100)}% used\n${compact(ctx.used)} of ${compact(ctx.max)} tokens\n/usage shows the breakdown`}
+      value={share}
+    />
+  )
+}
+
+/**
+ * An attached image as omp's composer chip (a card Tern lays out as a 36px thumbnail beside the
+ * name and its size), as t3code's composer shows one: a click on the thumbnail opens it large in
+ * Tern's lightbox; the ✕ drops it (`onRemove` gets the chip's index).
+ */
+export function imageChip(a: ComposerImage, i: number, onRemove: (index: number) => void): JSX.Element {
+  return (
+    <card head={[{ s: 'strong', t: a.label }]} key={`a${i}`} role="omp.composer.chip" title={a.label} tone="accent">
+      {a.image ? <image alt={a.label} key="thumb" {...a.image} /> : <icon key="thumb" name="image" />}
+      <text
+        key="caption"
+        spans={[a.pending ? { fx: 'shimmer', s: 'dim', t: 'Attaching…' } : { s: 'dim', t: a.caption ?? 'image' }]}
+        wrap="none"
+      />
+      <icon key="remove" name="x" onClick={() => onRemove(i)} role="hermes.composer.remove" title={`Remove ${a.label}`} />
+    </card>
+  )
+}

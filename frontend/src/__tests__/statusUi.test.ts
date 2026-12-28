@@ -8,11 +8,13 @@ import { join } from 'node:path'
 import { type Key, plain } from '@stencil-hq/tern'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { liveSessionId } from '../core/ids.js'
+
 import { FakeGateway, fakeTern, given, key, must, type Reply } from './fakes.js'
 
 vi.mock('@hermes/shared/prompt-history', () => ({ append: () => undefined, load: () => [] }))
 
-process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'glide-status-'))
+process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'hermes-tern-status-'))
 
 const { App } = await import('../app/chat.js')
 const { localCommand } = await import('../commands/local.js')
@@ -55,7 +57,7 @@ function setup(replies: Record<string, Reply> = {}) {
     return JSON.stringify(shown())
   }
 
-  return { app, dispatch: tern.dispatch, dock, emit, press, raw, sent }
+  return { app, dock, emit, press, raw, sent }
 }
 
 const goal = { contract: {}, gates: [], max_turns: 10, status: 'active', subgoals: [], title: 'Fix the flaky test', turns_used: 4 }
@@ -163,28 +165,6 @@ describe('App: fast mode', () => {
     expect(await raw()).toContain('"bolt"')
   })
 
-  it('shows Turbo and changes composer motion only while ultrafast is active', async () => {
-    const { app, dock, raw } = setup({ 'config.set': p => ({ key: 'fast', value: p['value'] }) })
-
-    try {
-      given.info(app, { model: 'gpt-5', fast: true, service_tier: 'priority' })
-      given.busy(app.stores, { label: 'Working…', since: {}, startedAt: Date.now() })
-      app.changed()
-      expect(await dock()).not.toContain('Turbo')
-      expect(await raw()).toContain('"role":"hermes.streak"')
-
-      await must(localCommand('fast')).run(app, 'ultrafast')
-      expect(await dock()).toContain('Turbo')
-      expect(await raw()).toContain('"role":"hermes.streak.turbo"')
-
-      await must(localCommand('fast')).run(app, 'off')
-      expect(await dock()).not.toContain('Turbo')
-      expect(await raw()).toContain('"role":"hermes.streak"')
-    } finally {
-      app.quit()
-    }
-  })
-
   it('/fast toggles through config.set and patches the info from the reply', async () => {
     const { app, sent } = setup({ 'config.set': p => ({ key: 'fast', value: p['value'] === 'toggle' ? 'fast' : 'normal' }) })
     given.info(app, { model: 'gpt-5' })
@@ -233,66 +213,132 @@ describe('App: fast mode', () => {
     expect(sent('session.mutate')[0]).toMatchObject({ operation: 'model', payload: { model: 'b', provider: 'p' } })
   })
 
-  it.each(['keyboard', 'native'] as const)('keeps an expensive model pending on modified keys, then confirms via %s', async mode => {
-    const { app, dispatch, press, sent } = setup({
-      'model.options': () => ({ model: 'a', provider: 'p', providers: [{ is_current: true, models: ['a', 'b'], name: 'P', slug: 'p' }] }),
-      'session.resume': () => ({ revision: 7, execution_generation: 3 }),
-      'session.mutate': params => {
-        if (params['operation'] === 'reasoning') return { status: 'applied' }
-        const payload = params['payload']
-        return payload && typeof payload === 'object' && 'confirm' in payload && payload.confirm === 'expensive-model-token'
-          ? { status: 'applied', model: 'b' }
-          : { status: 'confirmation_required', confirm: 'expensive-model-token', confirm_message: 'Expensive' }
-      }
+  it('the model picker Save as default (Ctrl+S) persists model.provider and model.default after switching', async () => {
+    const { app, press, sent } = setup({
+      'cli.exec': () => ({ blocked: false, code: 0, output: 'ok' }),
+      'config.set': () => ({ key: 'reasoning', scope: 'global', value: 'high' }),
+      'model.options': () => ({
+        model: 'a',
+        provider: 'p',
+        providers: [{ capabilities: { b: { fast: false, reasoning: true } }, is_current: true, models: ['a', 'b'], name: 'P', slug: 'p' }]
+      }),
+      'session.mutate': () => ({ model: 'b', provider: 'p', status: 'applied' }),
+      'session.resume': () => ({ execution_generation: 1, revision: 1 })
     })
-    given.info(app, { model: 'a', provider: 'p' })
+    given.info(app, { model: 'a', reasoning_effort: 'medium' })
+
     openModelPicker(app)
     await settle()
     await press(key('down'))
+    await press(key('s', { ctrl: true }))
+    await press(key('e', { ctrl: true }))
     await press(key('enter'))
-    const requested = {
-      operation: 'model', session_id: 's1', expected_revision: 7, expected_generation: 3,
-      request_id: expect.any(String), payload: { model: 'b', provider: 'p' }
-    }
-    await vi.waitFor(() => expect(sent('session.mutate')).toEqual([requested]))
-    expect(sent('session.resume')).toEqual([{ session_id: 's1' }])
-    const overlay = must(app.overlays.find(item => item.key === 'models'))
-    for (const name of ['y', 'enter', 'n', 'escape']) {
-      await press(key(name, { ctrl: true, alt: true }))
-    }
-    expect(sent('session.mutate')).toEqual([requested])
-    expect(sent('session.resume')).toEqual([{ session_id: 's1' }])
-    const event = { act: 'confirm', ev: 'action', id: app.stores.stack.rootOf(overlay), raw: {}, sf: 'hermes' } as const
-    const confirm = must(dispatch(event))
-    expect(confirm).toBeTypeOf('function')
-    if (mode === 'keyboard') {
-      await press(key('y'))
-    } else {
-      await confirm()
-    }
-    const expected = [
-      requested,
-      {
-        operation: 'model', session_id: 's1', expected_revision: 7, expected_generation: 3,
-        request_id: expect.any(String), payload: { model: 'b', provider: 'p', confirm: 'expensive-model-token' }
-      },
-      {
-        operation: 'reasoning', session_id: 's1', expected_revision: 7, expected_generation: 3,
-        request_id: expect.any(String), payload: { effort: 'medium' }
+    await vi.waitFor(() =>
+      expect(sent('cli.exec')).toEqual([
+        { argv: ['config', 'set', 'model.provider', 'p'] },
+        { argv: ['config', 'set', 'model.default', 'b'] }
+      ])
+    )
+    expect(sent('config.set')).toEqual([{ key: 'reasoning', scope: 'global', session_id: 's1', value: 'high' }])
+  })
+
+  it('does not write config when an expensive model switch awaits confirmation', async () => {
+    const { app, press, sent } = setup({
+      'cli.exec': () => ({ blocked: false, code: 0, output: 'ok' }),
+      'model.options': () => ({
+        model: 'a',
+        provider: 'p',
+        providers: [{ is_current: true, models: ['a', 'pricey'], name: 'P', slug: 'p' }]
+      }),
+      'session.mutate': () => ({ confirm: 'tok-1', confirm_message: 'Pricey model', status: 'confirmation_required' }),
+      'session.resume': () => ({ execution_generation: 1, revision: 1 })
+    })
+    given.info(app, { model: 'a', reasoning_effort: 'medium' })
+
+    openModelPicker(app, true)
+    await settle()
+    await press(key('down'))
+    await press(key('enter'))
+    await settle()
+    expect(sent('cli.exec')).toEqual([])
+  })
+
+  it('re-opens the model picker immediately from cache while refreshing in the background', async () => {
+    let resolveRefresh!: (v: unknown) => void
+    let calls = 0
+    const { app, press } = setup({
+      'model.options': () => {
+        calls += 1
+
+        if (calls === 1) {
+          return {
+            model: 'a',
+            provider: 'p',
+            providers: [{ is_current: true, models: ['a', 'b'], name: 'P', slug: 'p' }]
+          }
+        }
+
+        return new Promise(resolve => {
+          resolveRefresh = resolve
+        })
       }
-    ]
-    await vi.waitFor(() => expect(sent('session.mutate')).toEqual(expected))
-    expect(new Set(sent('session.mutate').map(params => params['request_id'])).size).toBe(3)
-    const resumes = [{ session_id: 's1' }, { session_id: 's1' }, { session_id: 's1' }]
-    expect(sent('session.resume')).toEqual(resumes)
-    expect(app.overlays).not.toContain(overlay)
+    })
+    given.info(app, { model: 'a', reasoning_effort: 'medium' })
+
+    openModelPicker(app)
     await settle()
-    expect(dispatch(event)).toBeUndefined()
-    await confirm()
+    await press(key('escape'))
+
+    openModelPicker(app)
+    expect(app.overlays.at(-1)?.node('layer.models')).toMatchObject({ props: { state: 'ready', total: 2 } })
+
+    resolveRefresh({
+      model: 'a',
+      provider: 'p',
+      providers: [{ is_current: true, models: ['a', 'b', 'c'], name: 'P', slug: 'p' }]
+    })
     await settle()
-    expect(sent('session.mutate')).toEqual(expected)
-    expect(sent('session.resume')).toEqual(resumes)
-    expect(sent('config.set')).toEqual([])
+    expect(app.overlays.at(-1)?.node('layer.models')).toMatchObject({ props: { state: 'ready', total: 3 } })
+  })
+
+  it('isolates model.options cache and in-flight requests per session and ignores refreshes after close', async () => {
+    const pending = new Map<string, (v: unknown) => void>()
+    const { app, press } = setup({
+      'model.options': p => {
+        const sid = String(p['session_id'] ?? '')
+
+        return new Promise(resolve => {
+          pending.set(sid, resolve)
+        })
+      }
+    })
+    given.info(app, { model: 'a', reasoning_effort: 'medium' })
+
+    openModelPicker(app)
+    expect(pending.has('s1')).toBe(true)
+
+    // Close before s1's refresh resolves, then switch to s2 and open /model: s2 gets its own request and does not show s1's cache.
+    await press(key('escape'))
+    pending.get('s1')?.({
+      model: 'a',
+      provider: 'p',
+      providers: [{ is_current: true, models: ['a'], name: 'P', slug: 'p' }]
+    })
+    await settle()
+    expect(app.overlays).toHaveLength(0)
+
+    app.session.ref = { ...app.session.ref, live: liveSessionId('s2') }
+    openModelPicker(app)
+    expect(app.overlays.at(-1)?.node('layer.models')).toMatchObject({ props: { state: 'loading' } })
+    expect(pending.has('s2')).toBe(true)
+
+    pending.get('s2')?.({
+      model: 'b',
+      provider: 'p',
+      providers: [{ is_current: true, models: ['b'], name: 'P', slug: 'p' }]
+    })
+    await settle()
+    expect(app.overlays.at(-1)?.node('layer.models')).toMatchObject({ props: { current: ['p\tb'], state: 'ready' } })
   })
 })
 

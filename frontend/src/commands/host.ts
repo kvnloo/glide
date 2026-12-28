@@ -30,13 +30,11 @@ export interface SessionHostCx {
   /** A compaction started (`manual`: /compress's) or ended. */
   setCompacting(on: boolean, opts: { manual: boolean }): void
   /** Submits `text` as the draft would, behind the turn whatever busy_input_mode says. */
-  submit(text: string, literal?: boolean): void
-  /** Puts `text` in the composer, before any draft there. */
-  draft(text: string): void
+  submit(text: string): void
 }
 
 /** The control and session commands' view of the shown session, made now. */
-export function sessionHost(cx: SessionHostCx, literal = false): SessionHost {
+export function sessionHost(cx: SessionHostCx): SessionHost {
   const ticket = cx.state.ticket()
   const { sid } = ticket
   /** The compaction /compress opened: the one its 'none' takes back. */
@@ -45,10 +43,6 @@ export function sessionHost(cx: SessionHostCx, literal = false): SessionHost {
   return {
     get busy() {
       return cx.activity.busy !== null
-    },
-    draft: text => {
-      cx.draft(text)
-      cx.changed()
     },
     // A steer that fell back to the queue: steering carries no images.
     enqueue: text => cx.router.behind({ images: [], kind: 'app', text }),
@@ -98,6 +92,6 @@ export function sessionHost(cx: SessionHostCx, literal = false): SessionHost {
       cx.changed()
     },
     // /queue: behind the turn whatever busy_input_mode says.
-    submit: text => cx.submit(text, literal)
+    submit: text => cx.submit(text)
   }
 }

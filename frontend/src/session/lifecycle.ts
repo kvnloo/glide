@@ -6,7 +6,7 @@
 // flight, the held events reach the pane or drop, the held requests open or drop, and the queue
 // drains.
 
-import type { ServerRequest } from '@hermes/shared/json-rpc-channel'
+import type { ServerRequest } from '../wire/requests.js'
 import type { GatewayClient } from '@hermes/shared/gateway-client'
 import type { AnyGatewayEvent } from '@hermes/shared/gateway-types'
 
@@ -15,7 +15,6 @@ import { optional } from '../core/assert.js'
 import { errorText } from '../core/errors.js'
 import { durable, type DurableSessionId, isLive, type LiveSessionId, type StoredSessionId, storedSessionId } from '../core/ids.js'
 import { missingCapabilities, tooOldNotice } from '../hermes/requirements.js'
-import type { OperationalSheets } from '../operations.js'
 import type { PromptSheets } from '../prompts/sheets.js'
 import type { Transcript } from '../transcript/store.js'
 import type { SwitchGate } from '../turn/router.js'
@@ -30,7 +29,6 @@ import { type EndReason, SessionViews } from './views.js'
 export interface LifecycleHost {
   readonly gw: Pick<GatewayClient, 'holdAttach' | 'hydrateSharedPrompts' | 'request' | 'settleAttach'>
   readonly state: SessionState
-  readonly operations: Pick<OperationalSheets, 'adopt'>
   readonly transcript: Pick<Transcript, 'notice'>
   readonly sheets: Pick<PromptSheets, 'dropShared'>
   /** The launcher's session to resume (the pane's own after a restart), and the folder a new session starts in. */
@@ -137,7 +135,6 @@ export class SessionLifecycle {
     const { state } = this.#host
     // Prompts queue until the next gateway.ready reattaches.
     state.ref = { live: null, stored: state.ref.stored }
-    this.#host.operations.adopt(null)
     this.#heldRequests = []
     this.#heldEvents = []
   }
@@ -193,7 +190,7 @@ export class SessionLifecycle {
     return this.#views.leaveAll(endReason)
   }
 
-  /** The first session: HERMES_TERN_RESUME's, else a new one; then the launcher's startup image, if any. */
+  /** The first session: the launch's `resume`, else a new one; then the launcher's startup image, if any. */
   async #bootstrap() {
     const host = this.#host
     const resume = host.launch.resume
@@ -302,7 +299,7 @@ export class SessionLifecycle {
         return
       }
 
-      // The launch flags (`hermes tern -m … --yolo -s …`, HERMES_TERN_CREATE) are the session's creation policy.
+      // The launch flags (`hermes tern -m … --yolo -s …`, the launch's `create`) are the session's creation policy.
       const r: Snapshot = await rpc(host.gw, 'session.create', { ...host.launch.create, ...optional('cwd', cwd || undefined) })
 
       if (!this.#switches.current(token)) {

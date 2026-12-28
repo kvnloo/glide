@@ -8,8 +8,6 @@ import { homedir } from 'node:os'
 import { isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { fetchPublic, type PublicResponse } from './artifacts.js'
-import { Epoch } from './core/epoch.js'
 import { imageFormat } from './hermes/images.js'
 import type { Entry, ImageSource, ToolCall } from './model.js'
 import { record } from './wire/json.js'
@@ -70,40 +68,26 @@ export interface MediaHost {
   blob(bytes: Uint8Array, mime: string): string | undefined
 }
 
-type Fetch = (url: string, init: { signal: AbortSignal }) => Promise<PublicResponse>
+type Fetch = (url: string, init: { signal: AbortSignal }) => Promise<Response>
 
 /** Turns URLs into blobs, each once: a fetch in flight is shared, a failure is remembered. */
 export class Media {
   readonly #host: MediaHost
   readonly #fetch: Fetch
-  /** One generation per transcript: a load begun under an older one applies nothing. */
-  readonly #lifetime = new Epoch()
   readonly #loads = new Map<string, Promise<ImageSource | null>>()
   /** What each settled load gave, so a call rebuilt from history gets it before the next frame. */
   readonly #loaded = new Map<string, ImageSource | null>()
 
-  // The default fetch refuses private, loopback and link-local addresses on every redirect hop.
-  constructor(host: MediaHost, fetcher: Fetch = (url, init) => fetchPublic(url, init)) {
+  constructor(host: MediaHost, fetcher: Fetch = (url, init) => fetch(url, init)) {
     this.#host = host
     this.#fetch = fetcher
   }
 
   /**
-   * Abandons every pending preview (its fetch aborts, its bytes never become a blob) and forgets
-   * the loaded ones: on every transcript adoption, and when this pane closes.
-   */
-  invalidate(): void {
-    this.#lifetime.next()
-    this.#loads.clear()
-    this.#loaded.clear()
-  }
-
-  /**
    * Gets the image `call` shows ready: a URL's bytes land on `call.image` (null when they could
-   * not be had) and `done` runs. A local file needs nothing; Tern reads it. A `replay` (history
-   * loading) never starts a network fetch: only data URLs and already loaded URLs show.
+   * not be had) and `done` runs. A local file needs nothing; Tern reads it.
    */
-  show(call: ToolCall, done: () => void, replay = false) {
+  show(call: ToolCall, done: () => void) {
     const src = shownImage(call)
 
     if (!src || localSource(src) || call.image !== undefined) {
@@ -115,18 +99,7 @@ export class Media {
       return
     }
 
-    if (replay && !src.startsWith('data:')) {
-      return
-    }
-
-    const ticket = this.#lifetime.current()
-
     void this.load(src).then(image => {
-      // A transcript adopted since: this call is not on screen any more, or shows something else.
-      if (!ticket.isCurrent() || shownImage(call) !== src) {
-        return
-      }
-
       call.image = image
       done()
     })
@@ -137,7 +110,7 @@ export class Media {
     for (const e of entries) {
       for (const b of e.kind === 'turn' ? e.blocks : []) {
         if (b.kind === 'tool') {
-          this.show(b.call, () => done(b.call), true)
+          this.show(b.call, () => done(b.call))
         }
       }
     }
@@ -148,16 +121,13 @@ export class Media {
     let load = this.#loads.get(src)
 
     if (!load) {
-      const ticket = this.#lifetime.current()
-      load = this.#bytes(src, ticket.signal)
+      load = this.#bytes(src)
         .then(
-          bytes => (ticket.isCurrent() ? this.#blob(bytes) : null),
+          bytes => this.#blob(bytes),
           () => null
         )
         .then(image => {
-          if (ticket.isCurrent()) {
-            this.#loaded.set(src, image)
-          }
+          this.#loaded.set(src, image)
 
           return image
         })
@@ -167,44 +137,21 @@ export class Media {
     return load
   }
 
-  async #bytes(src: string, signal: AbortSignal): Promise<Buffer | undefined> {
+  async #bytes(src: string): Promise<Buffer | undefined> {
     const data = /^data:image\/[\w.+-]+;base64,(.*)$/s.exec(src)
 
     if (data) {
-      const encoded = data[1] ?? ''
-
-      // Bound the allocation before decoding, not only before the blob.
-      return encoded.length > Math.ceil(MAX_BYTES / 3) * 4 ? undefined : Buffer.from(encoded, 'base64')
+      return Buffer.from(data[1] ?? '', 'base64')
     }
 
     if (!/^https?:\/\//i.test(src)) {
       return undefined
     }
 
-    const r = await this.#fetch(src, { signal: AbortSignal.any([signal, AbortSignal.timeout(FETCH_MS)]) })
-    const declared = r.headers.get('content-length')
+    const r = await this.#fetch(src, { signal: AbortSignal.timeout(FETCH_MS) })
+    const size = Number(r.headers.get('content-length') ?? 0)
 
-    // Content-Length may be absent or wrong: it only rejects early. The stream is counted as it comes.
-    if (!r.ok || !r.body || (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > MAX_BYTES))) {
-      await r.body?.cancel().catch(() => undefined)
-
-      return undefined
-    }
-
-    const chunks: Uint8Array[] = []
-    let bytes = 0
-
-    // Leaving the loop early cancels the stream (its iterator's return): the rest is never read.
-    for await (const chunk of r.body) {
-      if (!(chunk instanceof Uint8Array) || chunk.byteLength > MAX_BYTES - bytes) {
-        return undefined
-      }
-
-      bytes += chunk.byteLength
-      chunks.push(chunk)
-    }
-
-    return Buffer.concat(chunks, bytes)
+    return r.ok && size <= MAX_BYTES ? Buffer.from(await r.arrayBuffer()) : undefined
   }
 
   #blob(bytes: Buffer | undefined): ImageSource | null {
@@ -215,4 +162,3 @@ export class Media {
     return blob ? { blob } : null
   }
 }
-

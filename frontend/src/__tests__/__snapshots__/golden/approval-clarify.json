@@ -109,31 +109,73 @@
           }
          },
          {
-          "k": "el",
+          "k": "kbd",
           "p": {
-           "tag": "button",
-           "aria": "Send",
-           "class": "hermes-press",
+           "keys": [
+            "enter"
+           ],
            "role": "omp.composer.send",
+           "title": "Send  ⏎",
            "key": "send",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "kbd",
-            "p": {
-             "keys": [
-              "enter"
-             ],
-             "title": "Send  ⏎",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
+       }
+      ]
+     },
+     {
+      "k": "status",
+      "p": {
+       "role": "hermes.statusline",
+       "key": "statusline"
+      },
+      "c": [
+       {
+        "k": "seg",
+        "p": {
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.send",
+         "side": "right",
+         "spans": [
+          {
+           "t": "⏎ send"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
+         }
+        }
        }
       ]
      }
@@ -302,31 +344,73 @@
           }
          },
          {
-          "k": "el",
+          "k": "kbd",
           "p": {
-           "tag": "button",
-           "aria": "Send",
-           "class": "hermes-press",
+           "keys": [
+            "enter"
+           ],
            "role": "omp.composer.send",
+           "title": "Send  ⏎",
            "key": "send",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "kbd",
-            "p": {
-             "keys": [
-              "enter"
-             ],
-             "title": "Send  ⏎",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
+       }
+      ]
+     },
+     {
+      "k": "status",
+      "p": {
+       "role": "hermes.statusline",
+       "key": "statusline"
+      },
+      "c": [
+       {
+        "k": "seg",
+        "p": {
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.send",
+         "side": "right",
+         "spans": [
+          {
+           "t": "⏎ send"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
+         }
+        }
        }
       ]
      }
@@ -464,12 +548,12 @@
           }
          },
          {
-          "k": "el",
+          "k": "row",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
+           "align": "center",
+           "gap": "xs",
            "role": "omp.working.stop",
+           "title": "Stop  esc esc",
            "key": "stop",
            "actions": {
             "click": "click"
@@ -477,40 +561,29 @@
           },
           "c": [
            {
-            "k": "row",
+            "k": "kbd",
             "p": {
-             "align": "center",
-             "gap": "xs",
-             "title": "Stop  esc esc",
-             "key": "face"
-            },
-            "c": [
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k"
-              }
-             },
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k2"
-              }
-             },
-             {
-              "k": "text",
-              "p": {
-               "text": "Stop",
-               "key": "t"
-              }
-             }
-            ]
+             "keys": [
+              "esc"
+             ],
+             "key": "k"
+            }
+           },
+           {
+            "k": "kbd",
+            "p": {
+             "keys": [
+              "esc"
+             ],
+             "key": "k2"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "text": "Stop",
+             "key": "t"
+            }
            }
           ]
          }
@@ -623,30 +696,72 @@
           }
          },
          {
-          "k": "el",
+          "k": "text",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
            "role": "omp.composer.stop",
+           "text": "Stop",
+           "title": "Stop  esc esc",
+           "tone": "error",
            "key": "stop",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "text",
-            "p": {
-             "text": "Stop",
-             "title": "Stop  esc esc",
-             "tone": "error",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
+       }
+      ]
+     },
+     {
+      "k": "status",
+      "p": {
+       "role": "hermes.statusline",
+       "key": "statusline"
+      },
+      "c": [
+       {
+        "k": "seg",
+        "p": {
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.stop",
+         "side": "right",
+         "spans": [
+          {
+           "t": "esc esc stop"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
+         }
+        }
        }
       ]
      }
@@ -741,27 +856,16 @@
           }
          },
          {
-          "k": "el",
+          "k": "icon",
           "p": {
-           "tag": "button",
-           "aria": "Copy message",
-           "class": "hermes-press",
+           "name": "copy",
+           "role": "omp.user.tool",
+           "title": "Copy message",
            "key": "copy",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "copy",
-             "role": "omp.user.tool",
-             "title": "Copy message",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        },
@@ -837,8 +941,48 @@
           "p": {
            "age": 0,
            "format": "short",
-           "key": "elapsed"
+           "key": "step"
           }
+         },
+         {
+          "k": "row",
+          "p": {
+           "align": "center",
+           "gap": "xs",
+           "role": "omp.working.turn",
+           "title": "This turn has run this long",
+           "key": "turn"
+          },
+          "c": [
+           {
+            "k": "text",
+            "p": {
+             "role": "omp.working.sep",
+             "text": "·",
+             "key": "sep"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "spans": [
+              {
+               "s": "dim",
+               "t": "turn"
+              }
+             ],
+             "key": "t"
+            }
+           },
+           {
+            "k": "elapsed",
+            "p": {
+             "age": 0,
+             "format": "short",
+             "key": "elapsed"
+            }
+           }
+          ]
          },
          {
           "k": "row",
@@ -848,12 +992,12 @@
           }
          },
          {
-          "k": "el",
+          "k": "row",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
+           "align": "center",
+           "gap": "xs",
            "role": "omp.working.stop",
+           "title": "Stop  esc esc",
            "key": "stop",
            "actions": {
             "click": "click"
@@ -861,40 +1005,29 @@
           },
           "c": [
            {
-            "k": "row",
+            "k": "kbd",
             "p": {
-             "align": "center",
-             "gap": "xs",
-             "title": "Stop  esc esc",
-             "key": "face"
-            },
-            "c": [
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k"
-              }
-             },
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k2"
-              }
-             },
-             {
-              "k": "text",
-              "p": {
-               "text": "Stop",
-               "key": "t"
-              }
-             }
-            ]
+             "keys": [
+              "esc"
+             ],
+             "key": "k"
+            }
+           },
+           {
+            "k": "kbd",
+            "p": {
+             "keys": [
+              "esc"
+             ],
+             "key": "k2"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "text": "Stop",
+             "key": "t"
+            }
            }
           ]
          }
@@ -942,7 +1075,7 @@
            "decor": [],
            "maxLines": 18,
            "placeholder": "Ask Hermes — / commands · @ files",
-           "sendable": false,
+           "sendable": true,
            "text": "",
            "key": "input"
           }
@@ -1007,198 +1140,72 @@
           }
          },
          {
-          "k": "el",
+          "k": "text",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
            "role": "omp.composer.stop",
+           "text": "Stop",
+           "title": "Stop  esc esc",
+           "tone": "error",
            "key": "stop",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "text",
-            "p": {
-             "text": "Stop",
-             "title": "Stop  esc esc",
-             "tone": "error",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        }
       ]
      },
      {
-      "k": "col",
+      "k": "status",
       "p": {
-       "key": "glide.below"
+       "role": "hermes.statusline",
+       "key": "statusline"
       },
       "c": [
        {
-        "k": "col",
+        "k": "seg",
         "p": {
-         "gap": "sm",
-         "role": "glide.dock",
-         "key": "w"
-        },
-        "c": [
-         {
-          "k": "col",
-          "p": {
-           "role": "glide.work-tree",
-           "key": "glide.work-tree"
-          },
-          "c": [
-           {
-            "k": "el",
-            "p": {
-             "tag": "div",
-             "key": "card",
-             "attrs": {
-              "data-glide-motion": "live",
-              "data-glide-enter": "yes"
-             }
-            },
-            "c": [
-             {
-              "k": "card",
-              "p": {
-               "head": [
-                {
-                 "t": "Work tree",
-                 "s": "strong"
-                },
-                {
-                 "t": "  LIVE",
-                 "s": "muted"
-                }
-               ],
-               "role": "glide.card",
-               "status": "running",
-               "key": "card"
-              },
-              "c": [
-               {
-                "k": "col",
-                "p": {
-                 "gap": "md",
-                 "role": "glide.body",
-                 "key": "body"
-                },
-                "c": [
-                 {
-                  "k": "tabs",
-                  "p": {
-                   "active": "files",
-                   "items": [
-                    {
-                     "id": "files",
-                     "label": [
-                      {
-                       "t": "FILES"
-                      },
-                      {
-                       "t": " 0",
-                       "s": "muted"
-                      }
-                     ]
-                    },
-                    {
-                     "id": "tasks",
-                     "label": [
-                      {
-                       "t": "FEATURES / TASKS"
-                      },
-                      {
-                       "t": " 1",
-                       "s": "muted"
-                      }
-                     ]
-                    }
-                   ],
-                   "role": "glide.tabs",
-                   "key": "p0"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.muted",
-                   "text": "Waiting for file tools…",
-                   "wrap": "word",
-                   "key": "p1"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.text",
-                   "text": "Working · 0 files · 1 requested · untracked",
-                   "wrap": "word",
-                   "key": "p2"
-                  }
-                 },
-                 {
-                  "k": "row",
-                  "p": {
-                   "align": "center",
-                   "gap": "sm",
-                   "role": "glide.actions",
-                   "wrap": true,
-                   "key": "p3"
-                  },
-                  "c": [
-                   {
-                    "k": "el",
-                    "p": {
-                     "tag": "button",
-                     "aria": "Collapse work tree",
-                     "class": "hermes-press",
-                     "key": "b0",
-                     "actions": {
-                      "click": "click"
-                     }
-                    },
-                    "c": [
-                     {
-                      "k": "row",
-                      "p": {
-                       "align": "center",
-                       "gap": "xs",
-                       "role": "omp.btn",
-                       "title": "Collapse work tree",
-                       "key": "face"
-                      },
-                      "c": [
-                       {
-                        "k": "text",
-                        "p": {
-                         "text": "Collapse work tree",
-                         "wrap": "none",
-                         "key": "label"
-                        }
-                       }
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 }
-                ]
-               }
-              ]
-             }
-            ]
-           }
-          ]
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.stop",
+         "side": "right",
+         "spans": [
+          {
+           "t": "esc esc stop"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
          }
-        ]
+        }
        }
       ]
      }
@@ -1211,49 +1218,16 @@
        "modal": true,
        "role": "omp.overlay.ask",
        "size": "md",
-       "key": "overlay-1"
+       "key": "prompt:shared:p1"
       },
       "c": [
        {
         "k": "col",
         "p": {
-         "gap": "md",
+         "gap": "sm",
          "key": "body"
         },
         "c": [
-         {
-          "k": "md",
-          "p": {
-           "role": "omp.ask.question",
-           "text": "Allow this command?",
-           "key": "question"
-          }
-         },
-         {
-          "k": "row",
-          "p": {
-           "align": "start",
-           "gap": "xs",
-           "key": "why"
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "shield",
-             "tone": "warning",
-             "key": "icon"
-            }
-           },
-           {
-            "k": "md",
-            "p": {
-             "text": "**Flagged** · recursive delete",
-             "key": "text"
-            }
-           }
-          ]
-         },
          {
           "k": "code",
           "p": {
@@ -1267,191 +1241,36 @@
           }
          },
          {
-          "k": "row",
+          "k": "tool",
           "p": {
-           "align": "center",
-           "gap": "sm",
-           "role": "omp.actions",
-           "key": "actions"
-          },
-          "c": [
-           {
-            "k": "spacer",
-            "p": {
-             "grow": 1,
-             "key": "fill"
-            }
-           },
-           {
-            "k": "el",
-            "p": {
-             "tag": "button",
-             "aria": "Deny",
-             "class": "hermes-press",
-             "key": "deny",
-             "actions": {
-              "click": "click"
-             }
-            },
-            "c": [
+           "ask": {
+            "allow": "Allow",
+            "deny": "Deny",
+            "scope": "once",
+            "scopes": [
              {
-              "k": "row",
-              "p": {
-               "align": "center",
-               "gap": "xs",
-               "role": "omp.btn",
-               "title": "Deny  Tell the agent not to run it · escape, n",
-               "key": "face"
-              },
-              "c": [
-               {
-                "k": "text",
-                "p": {
-                 "text": "Deny",
-                 "key": "label"
-                }
-               },
-               {
-                "k": "kbd",
-                "p": {
-                 "keys": [
-                  "escape"
-                 ],
-                 "key": "keys"
-                }
-               }
-              ]
-             }
-            ]
-           },
-           {
-            "k": "el",
-            "p": {
-             "tag": "button",
-             "aria": "Always allow",
-             "class": "hermes-press",
-             "key": "always",
-             "actions": {
-              "click": "click"
-             }
-            },
-            "c": [
+              "id": "once",
+              "label": "Only this time"
+             },
              {
-              "k": "row",
-              "p": {
-               "align": "center",
-               "gap": "xs",
-               "role": "omp.btn",
-               "title": "Always allow  Remember this approval for every session · a",
-               "key": "face"
-              },
-              "c": [
-               {
-                "k": "text",
-                "p": {
-                 "text": "Always allow",
-                 "key": "label"
-                }
-               },
-               {
-                "k": "kbd",
-                "p": {
-                 "keys": [
-                  "a"
-                 ],
-                 "key": "keys"
-                }
-               }
-              ]
-             }
-            ]
-           },
-           {
-            "k": "el",
-            "p": {
-             "tag": "button",
-             "aria": "Allow for this session",
-             "class": "hermes-press",
-             "key": "session",
-             "actions": {
-              "click": "click"
-             }
-            },
-            "c": [
+              "id": "session",
+              "label": "For this session"
+             },
              {
-              "k": "row",
-              "p": {
-               "align": "center",
-               "gap": "xs",
-               "role": "omp.btn",
-               "title": "Allow for this session  Allow matching commands until the session ends · s",
-               "key": "face"
-              },
-              "c": [
-               {
-                "k": "text",
-                "p": {
-                 "text": "Allow for this session",
-                 "key": "label"
-                }
-               },
-               {
-                "k": "kbd",
-                "p": {
-                 "keys": [
-                  "s"
-                 ],
-                 "key": "keys"
-                }
-               }
-              ]
+              "id": "always",
+              "label": "Always allow"
              }
-            ]
+            ],
+            "text": "recursive delete"
            },
-           {
-            "k": "el",
-            "p": {
-             "tag": "button",
-             "aria": "Allow once",
-             "class": "hermes-press",
-             "key": "once",
-             "actions": {
-              "click": "click"
-             }
-            },
-            "c": [
-             {
-              "k": "row",
-              "p": {
-               "align": "center",
-               "gap": "xs",
-               "role": "omp.btn",
-               "title": "Allow once  Run it this time only · enter, y",
-               "tone": "accent",
-               "key": "face"
-              },
-              "c": [
-               {
-                "k": "text",
-                "p": {
-                 "text": "Allow once",
-                 "key": "label"
-                }
-               },
-               {
-                "k": "kbd",
-                "p": {
-                 "keys": [
-                  "enter"
-                 ],
-                 "key": "keys"
-                }
-               }
-              ]
-             }
-            ]
-           }
-          ]
+           "confirm": "scopes",
+           "frame": "inline",
+           "name": "bash",
+           "status": "ask",
+           "targetKind": "command",
+           "title": "Run",
+           "key": "approval"
+          }
          }
         ]
        }
@@ -1547,27 +1366,16 @@
           }
          },
          {
-          "k": "el",
+          "k": "icon",
           "p": {
-           "tag": "button",
-           "aria": "Copy message",
-           "class": "hermes-press",
+           "name": "copy",
+           "role": "omp.user.tool",
+           "title": "Copy message",
            "key": "copy",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "copy",
-             "role": "omp.user.tool",
-             "title": "Copy message",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        },
@@ -1810,8 +1618,48 @@
           "p": {
            "age": 0,
            "format": "short",
-           "key": "elapsed"
+           "key": "step"
           }
+         },
+         {
+          "k": "row",
+          "p": {
+           "align": "center",
+           "gap": "xs",
+           "role": "omp.working.turn",
+           "title": "This turn has run this long",
+           "key": "turn"
+          },
+          "c": [
+           {
+            "k": "text",
+            "p": {
+             "role": "omp.working.sep",
+             "text": "·",
+             "key": "sep"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "spans": [
+              {
+               "s": "dim",
+               "t": "turn"
+              }
+             ],
+             "key": "t"
+            }
+           },
+           {
+            "k": "elapsed",
+            "p": {
+             "age": 0,
+             "format": "short",
+             "key": "elapsed"
+            }
+           }
+          ]
          },
          {
           "k": "row",
@@ -1821,12 +1669,12 @@
           }
          },
          {
-          "k": "el",
+          "k": "row",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
+           "align": "center",
+           "gap": "xs",
            "role": "omp.working.stop",
+           "title": "Stop  esc esc",
            "key": "stop",
            "actions": {
             "click": "click"
@@ -1834,40 +1682,29 @@
           },
           "c": [
            {
-            "k": "row",
+            "k": "kbd",
             "p": {
-             "align": "center",
-             "gap": "xs",
-             "title": "Stop  esc esc",
-             "key": "face"
-            },
-            "c": [
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k"
-              }
-             },
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k2"
-              }
-             },
-             {
-              "k": "text",
-              "p": {
-               "text": "Stop",
-               "key": "t"
-              }
-             }
-            ]
+             "keys": [
+              "esc"
+             ],
+             "key": "k"
+            }
+           },
+           {
+            "k": "kbd",
+            "p": {
+             "keys": [
+              "esc"
+             ],
+             "key": "k2"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "text": "Stop",
+             "key": "t"
+            }
            }
           ]
          }
@@ -1980,198 +1817,72 @@
           }
          },
          {
-          "k": "el",
+          "k": "text",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
            "role": "omp.composer.stop",
+           "text": "Stop",
+           "title": "Stop  esc esc",
+           "tone": "error",
            "key": "stop",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "text",
-            "p": {
-             "text": "Stop",
-             "title": "Stop  esc esc",
-             "tone": "error",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        }
       ]
      },
      {
-      "k": "col",
+      "k": "status",
       "p": {
-       "key": "glide.below"
+       "role": "hermes.statusline",
+       "key": "statusline"
       },
       "c": [
        {
-        "k": "col",
+        "k": "seg",
         "p": {
-         "gap": "sm",
-         "role": "glide.dock",
-         "key": "w"
-        },
-        "c": [
-         {
-          "k": "col",
-          "p": {
-           "role": "glide.work-tree",
-           "key": "glide.work-tree"
-          },
-          "c": [
-           {
-            "k": "el",
-            "p": {
-             "tag": "div",
-             "key": "card",
-             "attrs": {
-              "data-glide-motion": "live",
-              "data-glide-enter": "yes"
-             }
-            },
-            "c": [
-             {
-              "k": "card",
-              "p": {
-               "head": [
-                {
-                 "t": "Work tree",
-                 "s": "strong"
-                },
-                {
-                 "t": "  LIVE",
-                 "s": "muted"
-                }
-               ],
-               "role": "glide.card",
-               "status": "running",
-               "key": "card"
-              },
-              "c": [
-               {
-                "k": "col",
-                "p": {
-                 "gap": "md",
-                 "role": "glide.body",
-                 "key": "body"
-                },
-                "c": [
-                 {
-                  "k": "tabs",
-                  "p": {
-                   "active": "files",
-                   "items": [
-                    {
-                     "id": "files",
-                     "label": [
-                      {
-                       "t": "FILES"
-                      },
-                      {
-                       "t": " 0",
-                       "s": "muted"
-                      }
-                     ]
-                    },
-                    {
-                     "id": "tasks",
-                     "label": [
-                      {
-                       "t": "FEATURES / TASKS"
-                      },
-                      {
-                       "t": " 1",
-                       "s": "muted"
-                      }
-                     ]
-                    }
-                   ],
-                   "role": "glide.tabs",
-                   "key": "p0"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.muted",
-                   "text": "Waiting for file tools…",
-                   "wrap": "word",
-                   "key": "p1"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.text",
-                   "text": "Working · 0 files · 1 requested · untracked",
-                   "wrap": "word",
-                   "key": "p2"
-                  }
-                 },
-                 {
-                  "k": "row",
-                  "p": {
-                   "align": "center",
-                   "gap": "sm",
-                   "role": "glide.actions",
-                   "wrap": true,
-                   "key": "p3"
-                  },
-                  "c": [
-                   {
-                    "k": "el",
-                    "p": {
-                     "tag": "button",
-                     "aria": "Collapse work tree",
-                     "class": "hermes-press",
-                     "key": "b0",
-                     "actions": {
-                      "click": "click"
-                     }
-                    },
-                    "c": [
-                     {
-                      "k": "row",
-                      "p": {
-                       "align": "center",
-                       "gap": "xs",
-                       "role": "omp.btn",
-                       "title": "Collapse work tree",
-                       "key": "face"
-                      },
-                      "c": [
-                       {
-                        "k": "text",
-                        "p": {
-                         "text": "Collapse work tree",
-                         "wrap": "none",
-                         "key": "label"
-                        }
-                       }
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 }
-                ]
-               }
-              ]
-             }
-            ]
-           }
-          ]
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.stop",
+         "side": "right",
+         "spans": [
+          {
+           "t": "esc esc stop"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
          }
-        ]
+        }
        }
       ]
      }
@@ -2266,27 +1977,16 @@
           }
          },
          {
-          "k": "el",
+          "k": "icon",
           "p": {
-           "tag": "button",
-           "aria": "Copy message",
-           "class": "hermes-press",
+           "name": "copy",
+           "role": "omp.user.tool",
+           "title": "Copy message",
            "key": "copy",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "copy",
-             "role": "omp.user.tool",
-             "title": "Copy message",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        },
@@ -2529,8 +2229,48 @@
           "p": {
            "age": 0,
            "format": "short",
-           "key": "elapsed"
+           "key": "step"
           }
+         },
+         {
+          "k": "row",
+          "p": {
+           "align": "center",
+           "gap": "xs",
+           "role": "omp.working.turn",
+           "title": "This turn has run this long",
+           "key": "turn"
+          },
+          "c": [
+           {
+            "k": "text",
+            "p": {
+             "role": "omp.working.sep",
+             "text": "·",
+             "key": "sep"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "spans": [
+              {
+               "s": "dim",
+               "t": "turn"
+              }
+             ],
+             "key": "t"
+            }
+           },
+           {
+            "k": "elapsed",
+            "p": {
+             "age": 0,
+             "format": "short",
+             "key": "elapsed"
+            }
+           }
+          ]
          },
          {
           "k": "row",
@@ -2540,12 +2280,12 @@
           }
          },
          {
-          "k": "el",
+          "k": "row",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
+           "align": "center",
+           "gap": "xs",
            "role": "omp.working.stop",
+           "title": "Stop  esc esc",
            "key": "stop",
            "actions": {
             "click": "click"
@@ -2553,40 +2293,29 @@
           },
           "c": [
            {
-            "k": "row",
+            "k": "kbd",
             "p": {
-             "align": "center",
-             "gap": "xs",
-             "title": "Stop  esc esc",
-             "key": "face"
-            },
-            "c": [
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k"
-              }
-             },
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k2"
-              }
-             },
-             {
-              "k": "text",
-              "p": {
-               "text": "Stop",
-               "key": "t"
-              }
-             }
-            ]
+             "keys": [
+              "esc"
+             ],
+             "key": "k"
+            }
+           },
+           {
+            "k": "kbd",
+            "p": {
+             "keys": [
+              "esc"
+             ],
+             "key": "k2"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "text": "Stop",
+             "key": "t"
+            }
            }
           ]
          }
@@ -2699,198 +2428,72 @@
           }
          },
          {
-          "k": "el",
+          "k": "text",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
            "role": "omp.composer.stop",
+           "text": "Stop",
+           "title": "Stop  esc esc",
+           "tone": "error",
            "key": "stop",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "text",
-            "p": {
-             "text": "Stop",
-             "title": "Stop  esc esc",
-             "tone": "error",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        }
       ]
      },
      {
-      "k": "col",
+      "k": "status",
       "p": {
-       "key": "glide.below"
+       "role": "hermes.statusline",
+       "key": "statusline"
       },
       "c": [
        {
-        "k": "col",
+        "k": "seg",
         "p": {
-         "gap": "sm",
-         "role": "glide.dock",
-         "key": "w"
-        },
-        "c": [
-         {
-          "k": "col",
-          "p": {
-           "role": "glide.work-tree",
-           "key": "glide.work-tree"
-          },
-          "c": [
-           {
-            "k": "el",
-            "p": {
-             "tag": "div",
-             "key": "card",
-             "attrs": {
-              "data-glide-motion": "live",
-              "data-glide-enter": "yes"
-             }
-            },
-            "c": [
-             {
-              "k": "card",
-              "p": {
-               "head": [
-                {
-                 "t": "Work tree",
-                 "s": "strong"
-                },
-                {
-                 "t": "  LIVE",
-                 "s": "muted"
-                }
-               ],
-               "role": "glide.card",
-               "status": "running",
-               "key": "card"
-              },
-              "c": [
-               {
-                "k": "col",
-                "p": {
-                 "gap": "md",
-                 "role": "glide.body",
-                 "key": "body"
-                },
-                "c": [
-                 {
-                  "k": "tabs",
-                  "p": {
-                   "active": "files",
-                   "items": [
-                    {
-                     "id": "files",
-                     "label": [
-                      {
-                       "t": "FILES"
-                      },
-                      {
-                       "t": " 0",
-                       "s": "muted"
-                      }
-                     ]
-                    },
-                    {
-                     "id": "tasks",
-                     "label": [
-                      {
-                       "t": "FEATURES / TASKS"
-                      },
-                      {
-                       "t": " 1",
-                       "s": "muted"
-                      }
-                     ]
-                    }
-                   ],
-                   "role": "glide.tabs",
-                   "key": "p0"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.muted",
-                   "text": "Waiting for file tools…",
-                   "wrap": "word",
-                   "key": "p1"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.text",
-                   "text": "Working · 0 files · 1 requested · untracked",
-                   "wrap": "word",
-                   "key": "p2"
-                  }
-                 },
-                 {
-                  "k": "row",
-                  "p": {
-                   "align": "center",
-                   "gap": "sm",
-                   "role": "glide.actions",
-                   "wrap": true,
-                   "key": "p3"
-                  },
-                  "c": [
-                   {
-                    "k": "el",
-                    "p": {
-                     "tag": "button",
-                     "aria": "Collapse work tree",
-                     "class": "hermes-press",
-                     "key": "b0",
-                     "actions": {
-                      "click": "click"
-                     }
-                    },
-                    "c": [
-                     {
-                      "k": "row",
-                      "p": {
-                       "align": "center",
-                       "gap": "xs",
-                       "role": "omp.btn",
-                       "title": "Collapse work tree",
-                       "key": "face"
-                      },
-                      "c": [
-                       {
-                        "k": "text",
-                        "p": {
-                         "text": "Collapse work tree",
-                         "wrap": "none",
-                         "key": "label"
-                        }
-                       }
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 }
-                ]
-               }
-              ]
-             }
-            ]
-           }
-          ]
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.stop",
+         "side": "right",
+         "spans": [
+          {
+           "t": "esc esc stop"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
          }
-        ]
+        }
        }
       ]
      }
@@ -2985,27 +2588,16 @@
           }
          },
          {
-          "k": "el",
+          "k": "icon",
           "p": {
-           "tag": "button",
-           "aria": "Copy message",
-           "class": "hermes-press",
+           "name": "copy",
+           "role": "omp.user.tool",
+           "title": "Copy message",
            "key": "copy",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "copy",
-             "role": "omp.user.tool",
-             "title": "Copy message",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        },
@@ -3244,8 +2836,48 @@
           "p": {
            "age": 0,
            "format": "short",
-           "key": "elapsed"
+           "key": "step"
           }
+         },
+         {
+          "k": "row",
+          "p": {
+           "align": "center",
+           "gap": "xs",
+           "role": "omp.working.turn",
+           "title": "This turn has run this long",
+           "key": "turn"
+          },
+          "c": [
+           {
+            "k": "text",
+            "p": {
+             "role": "omp.working.sep",
+             "text": "·",
+             "key": "sep"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "spans": [
+              {
+               "s": "dim",
+               "t": "turn"
+              }
+             ],
+             "key": "t"
+            }
+           },
+           {
+            "k": "elapsed",
+            "p": {
+             "age": 0,
+             "format": "short",
+             "key": "elapsed"
+            }
+           }
+          ]
          },
          {
           "k": "row",
@@ -3255,12 +2887,12 @@
           }
          },
          {
-          "k": "el",
+          "k": "row",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
+           "align": "center",
+           "gap": "xs",
            "role": "omp.working.stop",
+           "title": "Stop  esc esc",
            "key": "stop",
            "actions": {
             "click": "click"
@@ -3268,40 +2900,29 @@
           },
           "c": [
            {
-            "k": "row",
+            "k": "kbd",
             "p": {
-             "align": "center",
-             "gap": "xs",
-             "title": "Stop  esc esc",
-             "key": "face"
-            },
-            "c": [
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k"
-              }
-             },
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k2"
-              }
-             },
-             {
-              "k": "text",
-              "p": {
-               "text": "Stop",
-               "key": "t"
-              }
-             }
-            ]
+             "keys": [
+              "esc"
+             ],
+             "key": "k"
+            }
+           },
+           {
+            "k": "kbd",
+            "p": {
+             "keys": [
+              "esc"
+             ],
+             "key": "k2"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "text": "Stop",
+             "key": "t"
+            }
            }
           ]
          }
@@ -3349,7 +2970,7 @@
            "decor": [],
            "maxLines": 18,
            "placeholder": "Ask Hermes — / commands · @ files",
-           "sendable": false,
+           "sendable": true,
            "text": "",
            "key": "input"
           }
@@ -3414,198 +3035,72 @@
           }
          },
          {
-          "k": "el",
+          "k": "text",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
            "role": "omp.composer.stop",
+           "text": "Stop",
+           "title": "Stop  esc esc",
+           "tone": "error",
            "key": "stop",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "text",
-            "p": {
-             "text": "Stop",
-             "title": "Stop  esc esc",
-             "tone": "error",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        }
       ]
      },
      {
-      "k": "col",
+      "k": "status",
       "p": {
-       "key": "glide.below"
+       "role": "hermes.statusline",
+       "key": "statusline"
       },
       "c": [
        {
-        "k": "col",
+        "k": "seg",
         "p": {
-         "gap": "sm",
-         "role": "glide.dock",
-         "key": "w"
-        },
-        "c": [
-         {
-          "k": "col",
-          "p": {
-           "role": "glide.work-tree",
-           "key": "glide.work-tree"
-          },
-          "c": [
-           {
-            "k": "el",
-            "p": {
-             "tag": "div",
-             "key": "card",
-             "attrs": {
-              "data-glide-motion": "live",
-              "data-glide-enter": "yes"
-             }
-            },
-            "c": [
-             {
-              "k": "card",
-              "p": {
-               "head": [
-                {
-                 "t": "Work tree",
-                 "s": "strong"
-                },
-                {
-                 "t": "  LIVE",
-                 "s": "muted"
-                }
-               ],
-               "role": "glide.card",
-               "status": "running",
-               "key": "card"
-              },
-              "c": [
-               {
-                "k": "col",
-                "p": {
-                 "gap": "md",
-                 "role": "glide.body",
-                 "key": "body"
-                },
-                "c": [
-                 {
-                  "k": "tabs",
-                  "p": {
-                   "active": "files",
-                   "items": [
-                    {
-                     "id": "files",
-                     "label": [
-                      {
-                       "t": "FILES"
-                      },
-                      {
-                       "t": " 0",
-                       "s": "muted"
-                      }
-                     ]
-                    },
-                    {
-                     "id": "tasks",
-                     "label": [
-                      {
-                       "t": "FEATURES / TASKS"
-                      },
-                      {
-                       "t": " 1",
-                       "s": "muted"
-                      }
-                     ]
-                    }
-                   ],
-                   "role": "glide.tabs",
-                   "key": "p0"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.muted",
-                   "text": "Waiting for file tools…",
-                   "wrap": "word",
-                   "key": "p1"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.text",
-                   "text": "Working · 0 files · 1 requested · untracked",
-                   "wrap": "word",
-                   "key": "p2"
-                  }
-                 },
-                 {
-                  "k": "row",
-                  "p": {
-                   "align": "center",
-                   "gap": "sm",
-                   "role": "glide.actions",
-                   "wrap": true,
-                   "key": "p3"
-                  },
-                  "c": [
-                   {
-                    "k": "el",
-                    "p": {
-                     "tag": "button",
-                     "aria": "Collapse work tree",
-                     "class": "hermes-press",
-                     "key": "b0",
-                     "actions": {
-                      "click": "click"
-                     }
-                    },
-                    "c": [
-                     {
-                      "k": "row",
-                      "p": {
-                       "align": "center",
-                       "gap": "xs",
-                       "role": "omp.btn",
-                       "title": "Collapse work tree",
-                       "key": "face"
-                      },
-                      "c": [
-                       {
-                        "k": "text",
-                        "p": {
-                         "text": "Collapse work tree",
-                         "wrap": "none",
-                         "key": "label"
-                        }
-                       }
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 }
-                ]
-               }
-              ]
-             }
-            ]
-           }
-          ]
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.stop",
+         "side": "right",
+         "spans": [
+          {
+           "t": "esc esc stop"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
          }
-        ]
+        }
        }
       ]
      }
@@ -3618,7 +3113,7 @@
        "modal": true,
        "role": "omp.overlay.ask",
        "size": "md",
-       "key": "overlay-2"
+       "key": "prompt:shared:p2"
       },
       "c": [
        {
@@ -3640,13 +3135,16 @@
           "k": "list",
           "p": {
            "role": "omp.ask.options",
-           "selected": "layer.overlay-2.body.q0.option:0",
+           "selected": "layer.prompt:shared:p2.body.q0.option:0",
            "key": "q0"
           },
           "c": [
            {
             "k": "item",
             "p": {
+             "hint": [
+              "1"
+             ],
              "label": [
               {
                "t": "main"
@@ -3659,6 +3157,9 @@
            {
             "k": "item",
             "p": {
+             "hint": [
+              "2"
+             ],
              "label": [
               {
                "t": "dev"
@@ -3676,6 +3177,9 @@
                "s": "dim",
                "t": "Type your own answer"
               }
+             ],
+             "hint": [
+              "3"
              ],
              "label": [
               {
@@ -3698,22 +3202,12 @@
           },
           "c": [
            {
-            "k": "spacer",
+            "k": "row",
             "p": {
-             "grow": 1,
-             "key": "fill"
-            }
-           },
-           {
-            "k": "el",
-            "p": {
-             "tag": "button",
-             "aria": "Skip",
-             "class": "hermes-press",
-             "key": "skip",
-             "actions": {
-              "click": "click"
-             }
+             "align": "center",
+             "gap": "md",
+             "role": "hermes.ask.keys",
+             "key": "keys"
             },
             "c": [
              {
@@ -3721,25 +3215,126 @@
               "p": {
                "align": "center",
                "gap": "xs",
-               "role": "omp.btn",
-               "title": "Skip  escape",
-               "key": "face"
+               "key": "k0"
               },
               "c": [
                {
-                "k": "text",
+                "k": "kbd",
                 "p": {
-                 "text": "Skip",
-                 "key": "label"
+                 "keys": [
+                  "up",
+                  "down"
+                 ],
+                 "key": "k0"
                 }
                },
+               {
+                "k": "text",
+                "p": {
+                 "spans": [
+                  {
+                   "s": "dim",
+                   "t": "move"
+                  }
+                 ],
+                 "wrap": "none",
+                 "key": "t"
+                }
+               }
+              ]
+             },
+             {
+              "k": "row",
+              "p": {
+               "align": "center",
+               "gap": "xs",
+               "key": "k1"
+              },
+              "c": [
+               {
+                "k": "kbd",
+                "p": {
+                 "keys": [
+                  "1–3"
+                 ],
+                 "key": "k0"
+                }
+               },
+               {
+                "k": "text",
+                "p": {
+                 "spans": [
+                  {
+                   "s": "dim",
+                   "t": "pick"
+                  }
+                 ],
+                 "wrap": "none",
+                 "key": "t"
+                }
+               }
+              ]
+             },
+             {
+              "k": "row",
+              "p": {
+               "align": "center",
+               "gap": "xs",
+               "key": "k2"
+              },
+              "c": [
+               {
+                "k": "kbd",
+                "p": {
+                 "keys": [
+                  "enter"
+                 ],
+                 "key": "k0"
+                }
+               },
+               {
+                "k": "text",
+                "p": {
+                 "spans": [
+                  {
+                   "s": "dim",
+                   "t": "choose"
+                  }
+                 ],
+                 "wrap": "none",
+                 "key": "t"
+                }
+               }
+              ]
+             },
+             {
+              "k": "row",
+              "p": {
+               "align": "center",
+               "gap": "xs",
+               "key": "k3"
+              },
+              "c": [
                {
                 "k": "kbd",
                 "p": {
                  "keys": [
                   "escape"
                  ],
-                 "key": "keys"
+                 "key": "k0"
+                }
+               },
+               {
+                "k": "text",
+                "p": {
+                 "spans": [
+                  {
+                   "s": "dim",
+                   "t": "skip"
+                  }
+                 ],
+                 "wrap": "none",
+                 "key": "t"
                 }
                }
               ]
@@ -3747,11 +3342,51 @@
             ]
            },
            {
-            "k": "el",
+            "k": "spacer",
             "p": {
-             "tag": "button",
-             "aria": "Submit",
-             "class": "hermes-press",
+             "grow": 1,
+             "key": "fill"
+            }
+           },
+           {
+            "k": "row",
+            "p": {
+             "align": "center",
+             "gap": "xs",
+             "role": "omp.btn",
+             "title": "Skip  escape",
+             "key": "skip",
+             "actions": {
+              "click": "click"
+             }
+            },
+            "c": [
+             {
+              "k": "text",
+              "p": {
+               "text": "Skip",
+               "key": "label"
+              }
+             },
+             {
+              "k": "kbd",
+              "p": {
+               "keys": [
+                "escape"
+               ],
+               "key": "keys"
+              }
+             }
+            ]
+           },
+           {
+            "k": "row",
+            "p": {
+             "align": "center",
+             "gap": "xs",
+             "role": "omp.btn",
+             "title": "Submit  enter",
+             "tone": "accent",
              "key": "submit",
              "actions": {
               "click": "click"
@@ -3759,33 +3394,20 @@
             },
             "c": [
              {
-              "k": "row",
+              "k": "text",
               "p": {
-               "align": "center",
-               "gap": "xs",
-               "role": "omp.btn",
-               "title": "Submit  enter · up/down move",
-               "tone": "accent",
-               "key": "face"
-              },
-              "c": [
-               {
-                "k": "text",
-                "p": {
-                 "text": "Submit",
-                 "key": "label"
-                }
-               },
-               {
-                "k": "kbd",
-                "p": {
-                 "keys": [
-                  "enter"
-                 ],
-                 "key": "keys"
-                }
-               }
-              ]
+               "text": "Submit",
+               "key": "label"
+              }
+             },
+             {
+              "k": "kbd",
+              "p": {
+               "keys": [
+                "enter"
+               ],
+               "key": "keys"
+              }
              }
             ]
            }
@@ -3885,27 +3507,16 @@
           }
          },
          {
-          "k": "el",
+          "k": "icon",
           "p": {
-           "tag": "button",
-           "aria": "Copy message",
-           "class": "hermes-press",
+           "name": "copy",
+           "role": "omp.user.tool",
+           "title": "Copy message",
            "key": "copy",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "copy",
-             "role": "omp.user.tool",
-             "title": "Copy message",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        },
@@ -4144,8 +3755,48 @@
           "p": {
            "age": 0,
            "format": "short",
-           "key": "elapsed"
+           "key": "step"
           }
+         },
+         {
+          "k": "row",
+          "p": {
+           "align": "center",
+           "gap": "xs",
+           "role": "omp.working.turn",
+           "title": "This turn has run this long",
+           "key": "turn"
+          },
+          "c": [
+           {
+            "k": "text",
+            "p": {
+             "role": "omp.working.sep",
+             "text": "·",
+             "key": "sep"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "spans": [
+              {
+               "s": "dim",
+               "t": "turn"
+              }
+             ],
+             "key": "t"
+            }
+           },
+           {
+            "k": "elapsed",
+            "p": {
+             "age": 0,
+             "format": "short",
+             "key": "elapsed"
+            }
+           }
+          ]
          },
          {
           "k": "row",
@@ -4155,12 +3806,12 @@
           }
          },
          {
-          "k": "el",
+          "k": "row",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
+           "align": "center",
+           "gap": "xs",
            "role": "omp.working.stop",
+           "title": "Stop  esc esc",
            "key": "stop",
            "actions": {
             "click": "click"
@@ -4168,40 +3819,29 @@
           },
           "c": [
            {
-            "k": "row",
+            "k": "kbd",
             "p": {
-             "align": "center",
-             "gap": "xs",
-             "title": "Stop  esc esc",
-             "key": "face"
-            },
-            "c": [
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k"
-              }
-             },
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k2"
-              }
-             },
-             {
-              "k": "text",
-              "p": {
-               "text": "Stop",
-               "key": "t"
-              }
-             }
-            ]
+             "keys": [
+              "esc"
+             ],
+             "key": "k"
+            }
+           },
+           {
+            "k": "kbd",
+            "p": {
+             "keys": [
+              "esc"
+             ],
+             "key": "k2"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "text": "Stop",
+             "key": "t"
+            }
            }
           ]
          }
@@ -4249,7 +3889,7 @@
            "decor": [],
            "maxLines": 18,
            "placeholder": "Ask Hermes — / commands · @ files",
-           "sendable": false,
+           "sendable": true,
            "text": "",
            "key": "input"
           }
@@ -4314,198 +3954,72 @@
           }
          },
          {
-          "k": "el",
+          "k": "text",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
            "role": "omp.composer.stop",
+           "text": "Stop",
+           "title": "Stop  esc esc",
+           "tone": "error",
            "key": "stop",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "text",
-            "p": {
-             "text": "Stop",
-             "title": "Stop  esc esc",
-             "tone": "error",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        }
       ]
      },
      {
-      "k": "col",
+      "k": "status",
       "p": {
-       "key": "glide.below"
+       "role": "hermes.statusline",
+       "key": "statusline"
       },
       "c": [
        {
-        "k": "col",
+        "k": "seg",
         "p": {
-         "gap": "sm",
-         "role": "glide.dock",
-         "key": "w"
-        },
-        "c": [
-         {
-          "k": "col",
-          "p": {
-           "role": "glide.work-tree",
-           "key": "glide.work-tree"
-          },
-          "c": [
-           {
-            "k": "el",
-            "p": {
-             "tag": "div",
-             "key": "card",
-             "attrs": {
-              "data-glide-motion": "live",
-              "data-glide-enter": "yes"
-             }
-            },
-            "c": [
-             {
-              "k": "card",
-              "p": {
-               "head": [
-                {
-                 "t": "Work tree",
-                 "s": "strong"
-                },
-                {
-                 "t": "  LIVE",
-                 "s": "muted"
-                }
-               ],
-               "role": "glide.card",
-               "status": "running",
-               "key": "card"
-              },
-              "c": [
-               {
-                "k": "col",
-                "p": {
-                 "gap": "md",
-                 "role": "glide.body",
-                 "key": "body"
-                },
-                "c": [
-                 {
-                  "k": "tabs",
-                  "p": {
-                   "active": "files",
-                   "items": [
-                    {
-                     "id": "files",
-                     "label": [
-                      {
-                       "t": "FILES"
-                      },
-                      {
-                       "t": " 0",
-                       "s": "muted"
-                      }
-                     ]
-                    },
-                    {
-                     "id": "tasks",
-                     "label": [
-                      {
-                       "t": "FEATURES / TASKS"
-                      },
-                      {
-                       "t": " 1",
-                       "s": "muted"
-                      }
-                     ]
-                    }
-                   ],
-                   "role": "glide.tabs",
-                   "key": "p0"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.muted",
-                   "text": "Waiting for file tools…",
-                   "wrap": "word",
-                   "key": "p1"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.text",
-                   "text": "Working · 0 files · 1 requested · untracked",
-                   "wrap": "word",
-                   "key": "p2"
-                  }
-                 },
-                 {
-                  "k": "row",
-                  "p": {
-                   "align": "center",
-                   "gap": "sm",
-                   "role": "glide.actions",
-                   "wrap": true,
-                   "key": "p3"
-                  },
-                  "c": [
-                   {
-                    "k": "el",
-                    "p": {
-                     "tag": "button",
-                     "aria": "Collapse work tree",
-                     "class": "hermes-press",
-                     "key": "b0",
-                     "actions": {
-                      "click": "click"
-                     }
-                    },
-                    "c": [
-                     {
-                      "k": "row",
-                      "p": {
-                       "align": "center",
-                       "gap": "xs",
-                       "role": "omp.btn",
-                       "title": "Collapse work tree",
-                       "key": "face"
-                      },
-                      "c": [
-                       {
-                        "k": "text",
-                        "p": {
-                         "text": "Collapse work tree",
-                         "wrap": "none",
-                         "key": "label"
-                        }
-                       }
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 }
-                ]
-               }
-              ]
-             }
-            ]
-           }
-          ]
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.stop",
+         "side": "right",
+         "spans": [
+          {
+           "t": "esc esc stop"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
          }
-        ]
+        }
        }
       ]
      }
@@ -4518,7 +4032,7 @@
        "modal": true,
        "role": "omp.overlay.ask",
        "size": "md",
-       "key": "overlay-2"
+       "key": "prompt:shared:p2"
       },
       "c": [
        {
@@ -4540,13 +4054,16 @@
           "k": "list",
           "p": {
            "role": "omp.ask.options",
-           "selected": "layer.overlay-2.body.q0.option:1",
+           "selected": "layer.prompt:shared:p2.body.q0.option:1",
            "key": "q0"
           },
           "c": [
            {
             "k": "item",
             "p": {
+             "hint": [
+              "1"
+             ],
              "label": [
               {
                "t": "main"
@@ -4559,6 +4076,9 @@
            {
             "k": "item",
             "p": {
+             "hint": [
+              "2"
+             ],
              "label": [
               {
                "t": "dev"
@@ -4576,6 +4096,9 @@
                "s": "dim",
                "t": "Type your own answer"
               }
+             ],
+             "hint": [
+              "3"
              ],
              "label": [
               {
@@ -4598,22 +4121,12 @@
           },
           "c": [
            {
-            "k": "spacer",
+            "k": "row",
             "p": {
-             "grow": 1,
-             "key": "fill"
-            }
-           },
-           {
-            "k": "el",
-            "p": {
-             "tag": "button",
-             "aria": "Skip",
-             "class": "hermes-press",
-             "key": "skip",
-             "actions": {
-              "click": "click"
-             }
+             "align": "center",
+             "gap": "md",
+             "role": "hermes.ask.keys",
+             "key": "keys"
             },
             "c": [
              {
@@ -4621,25 +4134,126 @@
               "p": {
                "align": "center",
                "gap": "xs",
-               "role": "omp.btn",
-               "title": "Skip  escape",
-               "key": "face"
+               "key": "k0"
               },
               "c": [
                {
-                "k": "text",
+                "k": "kbd",
                 "p": {
-                 "text": "Skip",
-                 "key": "label"
+                 "keys": [
+                  "up",
+                  "down"
+                 ],
+                 "key": "k0"
                 }
                },
+               {
+                "k": "text",
+                "p": {
+                 "spans": [
+                  {
+                   "s": "dim",
+                   "t": "move"
+                  }
+                 ],
+                 "wrap": "none",
+                 "key": "t"
+                }
+               }
+              ]
+             },
+             {
+              "k": "row",
+              "p": {
+               "align": "center",
+               "gap": "xs",
+               "key": "k1"
+              },
+              "c": [
+               {
+                "k": "kbd",
+                "p": {
+                 "keys": [
+                  "1–3"
+                 ],
+                 "key": "k0"
+                }
+               },
+               {
+                "k": "text",
+                "p": {
+                 "spans": [
+                  {
+                   "s": "dim",
+                   "t": "pick"
+                  }
+                 ],
+                 "wrap": "none",
+                 "key": "t"
+                }
+               }
+              ]
+             },
+             {
+              "k": "row",
+              "p": {
+               "align": "center",
+               "gap": "xs",
+               "key": "k2"
+              },
+              "c": [
+               {
+                "k": "kbd",
+                "p": {
+                 "keys": [
+                  "enter"
+                 ],
+                 "key": "k0"
+                }
+               },
+               {
+                "k": "text",
+                "p": {
+                 "spans": [
+                  {
+                   "s": "dim",
+                   "t": "choose"
+                  }
+                 ],
+                 "wrap": "none",
+                 "key": "t"
+                }
+               }
+              ]
+             },
+             {
+              "k": "row",
+              "p": {
+               "align": "center",
+               "gap": "xs",
+               "key": "k3"
+              },
+              "c": [
                {
                 "k": "kbd",
                 "p": {
                  "keys": [
                   "escape"
                  ],
-                 "key": "keys"
+                 "key": "k0"
+                }
+               },
+               {
+                "k": "text",
+                "p": {
+                 "spans": [
+                  {
+                   "s": "dim",
+                   "t": "skip"
+                  }
+                 ],
+                 "wrap": "none",
+                 "key": "t"
                 }
                }
               ]
@@ -4647,11 +4261,51 @@
             ]
            },
            {
-            "k": "el",
+            "k": "spacer",
             "p": {
-             "tag": "button",
-             "aria": "Submit",
-             "class": "hermes-press",
+             "grow": 1,
+             "key": "fill"
+            }
+           },
+           {
+            "k": "row",
+            "p": {
+             "align": "center",
+             "gap": "xs",
+             "role": "omp.btn",
+             "title": "Skip  escape",
+             "key": "skip",
+             "actions": {
+              "click": "click"
+             }
+            },
+            "c": [
+             {
+              "k": "text",
+              "p": {
+               "text": "Skip",
+               "key": "label"
+              }
+             },
+             {
+              "k": "kbd",
+              "p": {
+               "keys": [
+                "escape"
+               ],
+               "key": "keys"
+              }
+             }
+            ]
+           },
+           {
+            "k": "row",
+            "p": {
+             "align": "center",
+             "gap": "xs",
+             "role": "omp.btn",
+             "title": "Submit  enter",
+             "tone": "accent",
              "key": "submit",
              "actions": {
               "click": "click"
@@ -4659,33 +4313,20 @@
             },
             "c": [
              {
-              "k": "row",
+              "k": "text",
               "p": {
-               "align": "center",
-               "gap": "xs",
-               "role": "omp.btn",
-               "title": "Submit  enter · up/down move",
-               "tone": "accent",
-               "key": "face"
-              },
-              "c": [
-               {
-                "k": "text",
-                "p": {
-                 "text": "Submit",
-                 "key": "label"
-                }
-               },
-               {
-                "k": "kbd",
-                "p": {
-                 "keys": [
-                  "enter"
-                 ],
-                 "key": "keys"
-                }
-               }
-              ]
+               "text": "Submit",
+               "key": "label"
+              }
+             },
+             {
+              "k": "kbd",
+              "p": {
+               "keys": [
+                "enter"
+               ],
+               "key": "keys"
+              }
              }
             ]
            }
@@ -4785,27 +4426,16 @@
           }
          },
          {
-          "k": "el",
+          "k": "icon",
           "p": {
-           "tag": "button",
-           "aria": "Copy message",
-           "class": "hermes-press",
+           "name": "copy",
+           "role": "omp.user.tool",
+           "title": "Copy message",
            "key": "copy",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "copy",
-             "role": "omp.user.tool",
-             "title": "Copy message",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        },
@@ -5044,8 +4674,48 @@
           "p": {
            "age": 0,
            "format": "short",
-           "key": "elapsed"
+           "key": "step"
           }
+         },
+         {
+          "k": "row",
+          "p": {
+           "align": "center",
+           "gap": "xs",
+           "role": "omp.working.turn",
+           "title": "This turn has run this long",
+           "key": "turn"
+          },
+          "c": [
+           {
+            "k": "text",
+            "p": {
+             "role": "omp.working.sep",
+             "text": "·",
+             "key": "sep"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "spans": [
+              {
+               "s": "dim",
+               "t": "turn"
+              }
+             ],
+             "key": "t"
+            }
+           },
+           {
+            "k": "elapsed",
+            "p": {
+             "age": 0,
+             "format": "short",
+             "key": "elapsed"
+            }
+           }
+          ]
          },
          {
           "k": "row",
@@ -5055,12 +4725,12 @@
           }
          },
          {
-          "k": "el",
+          "k": "row",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
+           "align": "center",
+           "gap": "xs",
            "role": "omp.working.stop",
+           "title": "Stop  esc esc",
            "key": "stop",
            "actions": {
             "click": "click"
@@ -5068,40 +4738,29 @@
           },
           "c": [
            {
-            "k": "row",
+            "k": "kbd",
             "p": {
-             "align": "center",
-             "gap": "xs",
-             "title": "Stop  esc esc",
-             "key": "face"
-            },
-            "c": [
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k"
-              }
-             },
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k2"
-              }
-             },
-             {
-              "k": "text",
-              "p": {
-               "text": "Stop",
-               "key": "t"
-              }
-             }
-            ]
+             "keys": [
+              "esc"
+             ],
+             "key": "k"
+            }
+           },
+           {
+            "k": "kbd",
+            "p": {
+             "keys": [
+              "esc"
+             ],
+             "key": "k2"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "text": "Stop",
+             "key": "t"
+            }
            }
           ]
          }
@@ -5214,198 +4873,72 @@
           }
          },
          {
-          "k": "el",
+          "k": "text",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
            "role": "omp.composer.stop",
+           "text": "Stop",
+           "title": "Stop  esc esc",
+           "tone": "error",
            "key": "stop",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "text",
-            "p": {
-             "text": "Stop",
-             "title": "Stop  esc esc",
-             "tone": "error",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        }
       ]
      },
      {
-      "k": "col",
+      "k": "status",
       "p": {
-       "key": "glide.below"
+       "role": "hermes.statusline",
+       "key": "statusline"
       },
       "c": [
        {
-        "k": "col",
+        "k": "seg",
         "p": {
-         "gap": "sm",
-         "role": "glide.dock",
-         "key": "w"
-        },
-        "c": [
-         {
-          "k": "col",
-          "p": {
-           "role": "glide.work-tree",
-           "key": "glide.work-tree"
-          },
-          "c": [
-           {
-            "k": "el",
-            "p": {
-             "tag": "div",
-             "key": "card",
-             "attrs": {
-              "data-glide-motion": "live",
-              "data-glide-enter": "yes"
-             }
-            },
-            "c": [
-             {
-              "k": "card",
-              "p": {
-               "head": [
-                {
-                 "t": "Work tree",
-                 "s": "strong"
-                },
-                {
-                 "t": "  LIVE",
-                 "s": "muted"
-                }
-               ],
-               "role": "glide.card",
-               "status": "running",
-               "key": "card"
-              },
-              "c": [
-               {
-                "k": "col",
-                "p": {
-                 "gap": "md",
-                 "role": "glide.body",
-                 "key": "body"
-                },
-                "c": [
-                 {
-                  "k": "tabs",
-                  "p": {
-                   "active": "files",
-                   "items": [
-                    {
-                     "id": "files",
-                     "label": [
-                      {
-                       "t": "FILES"
-                      },
-                      {
-                       "t": " 0",
-                       "s": "muted"
-                      }
-                     ]
-                    },
-                    {
-                     "id": "tasks",
-                     "label": [
-                      {
-                       "t": "FEATURES / TASKS"
-                      },
-                      {
-                       "t": " 1",
-                       "s": "muted"
-                      }
-                     ]
-                    }
-                   ],
-                   "role": "glide.tabs",
-                   "key": "p0"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.muted",
-                   "text": "Waiting for file tools…",
-                   "wrap": "word",
-                   "key": "p1"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.text",
-                   "text": "Working · 0 files · 1 requested · untracked",
-                   "wrap": "word",
-                   "key": "p2"
-                  }
-                 },
-                 {
-                  "k": "row",
-                  "p": {
-                   "align": "center",
-                   "gap": "sm",
-                   "role": "glide.actions",
-                   "wrap": true,
-                   "key": "p3"
-                  },
-                  "c": [
-                   {
-                    "k": "el",
-                    "p": {
-                     "tag": "button",
-                     "aria": "Collapse work tree",
-                     "class": "hermes-press",
-                     "key": "b0",
-                     "actions": {
-                      "click": "click"
-                     }
-                    },
-                    "c": [
-                     {
-                      "k": "row",
-                      "p": {
-                       "align": "center",
-                       "gap": "xs",
-                       "role": "omp.btn",
-                       "title": "Collapse work tree",
-                       "key": "face"
-                      },
-                      "c": [
-                       {
-                        "k": "text",
-                        "p": {
-                         "text": "Collapse work tree",
-                         "wrap": "none",
-                         "key": "label"
-                        }
-                       }
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 }
-                ]
-               }
-              ]
-             }
-            ]
-           }
-          ]
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.stop",
+         "side": "right",
+         "spans": [
+          {
+           "t": "esc esc stop"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
          }
-        ]
+        }
        }
       ]
      }
@@ -5500,27 +5033,16 @@
           }
          },
          {
-          "k": "el",
+          "k": "icon",
           "p": {
-           "tag": "button",
-           "aria": "Copy message",
-           "class": "hermes-press",
+           "name": "copy",
+           "role": "omp.user.tool",
+           "title": "Copy message",
            "key": "copy",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "copy",
-             "role": "omp.user.tool",
-             "title": "Copy message",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        },
@@ -5759,8 +5281,48 @@
           "p": {
            "age": 0,
            "format": "short",
-           "key": "elapsed"
+           "key": "step"
           }
+         },
+         {
+          "k": "row",
+          "p": {
+           "align": "center",
+           "gap": "xs",
+           "role": "omp.working.turn",
+           "title": "This turn has run this long",
+           "key": "turn"
+          },
+          "c": [
+           {
+            "k": "text",
+            "p": {
+             "role": "omp.working.sep",
+             "text": "·",
+             "key": "sep"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "spans": [
+              {
+               "s": "dim",
+               "t": "turn"
+              }
+             ],
+             "key": "t"
+            }
+           },
+           {
+            "k": "elapsed",
+            "p": {
+             "age": 0,
+             "format": "short",
+             "key": "elapsed"
+            }
+           }
+          ]
          },
          {
           "k": "row",
@@ -5770,12 +5332,12 @@
           }
          },
          {
-          "k": "el",
+          "k": "row",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
+           "align": "center",
+           "gap": "xs",
            "role": "omp.working.stop",
+           "title": "Stop  esc esc",
            "key": "stop",
            "actions": {
             "click": "click"
@@ -5783,40 +5345,29 @@
           },
           "c": [
            {
-            "k": "row",
+            "k": "kbd",
             "p": {
-             "align": "center",
-             "gap": "xs",
-             "title": "Stop  esc esc",
-             "key": "face"
-            },
-            "c": [
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k"
-              }
-             },
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k2"
-              }
-             },
-             {
-              "k": "text",
-              "p": {
-               "text": "Stop",
-               "key": "t"
-              }
-             }
-            ]
+             "keys": [
+              "esc"
+             ],
+             "key": "k"
+            }
+           },
+           {
+            "k": "kbd",
+            "p": {
+             "keys": [
+              "esc"
+             ],
+             "key": "k2"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "text": "Stop",
+             "key": "t"
+            }
            }
           ]
          }
@@ -5929,198 +5480,72 @@
           }
          },
          {
-          "k": "el",
+          "k": "text",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
            "role": "omp.composer.stop",
+           "text": "Stop",
+           "title": "Stop  esc esc",
+           "tone": "error",
            "key": "stop",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "text",
-            "p": {
-             "text": "Stop",
-             "title": "Stop  esc esc",
-             "tone": "error",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        }
       ]
      },
      {
-      "k": "col",
+      "k": "status",
       "p": {
-       "key": "glide.below"
+       "role": "hermes.statusline",
+       "key": "statusline"
       },
       "c": [
        {
-        "k": "col",
+        "k": "seg",
         "p": {
-         "gap": "sm",
-         "role": "glide.dock",
-         "key": "w"
-        },
-        "c": [
-         {
-          "k": "col",
-          "p": {
-           "role": "glide.work-tree",
-           "key": "glide.work-tree"
-          },
-          "c": [
-           {
-            "k": "el",
-            "p": {
-             "tag": "div",
-             "key": "card",
-             "attrs": {
-              "data-glide-motion": "live",
-              "data-glide-enter": "yes"
-             }
-            },
-            "c": [
-             {
-              "k": "card",
-              "p": {
-               "head": [
-                {
-                 "t": "Work tree",
-                 "s": "strong"
-                },
-                {
-                 "t": "  LIVE",
-                 "s": "muted"
-                }
-               ],
-               "role": "glide.card",
-               "status": "running",
-               "key": "card"
-              },
-              "c": [
-               {
-                "k": "col",
-                "p": {
-                 "gap": "md",
-                 "role": "glide.body",
-                 "key": "body"
-                },
-                "c": [
-                 {
-                  "k": "tabs",
-                  "p": {
-                   "active": "files",
-                   "items": [
-                    {
-                     "id": "files",
-                     "label": [
-                      {
-                       "t": "FILES"
-                      },
-                      {
-                       "t": " 0",
-                       "s": "muted"
-                      }
-                     ]
-                    },
-                    {
-                     "id": "tasks",
-                     "label": [
-                      {
-                       "t": "FEATURES / TASKS"
-                      },
-                      {
-                       "t": " 1",
-                       "s": "muted"
-                      }
-                     ]
-                    }
-                   ],
-                   "role": "glide.tabs",
-                   "key": "p0"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.muted",
-                   "text": "Waiting for file tools…",
-                   "wrap": "word",
-                   "key": "p1"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.text",
-                   "text": "Working · 0 files · 1 requested · untracked",
-                   "wrap": "word",
-                   "key": "p2"
-                  }
-                 },
-                 {
-                  "k": "row",
-                  "p": {
-                   "align": "center",
-                   "gap": "sm",
-                   "role": "glide.actions",
-                   "wrap": true,
-                   "key": "p3"
-                  },
-                  "c": [
-                   {
-                    "k": "el",
-                    "p": {
-                     "tag": "button",
-                     "aria": "Collapse work tree",
-                     "class": "hermes-press",
-                     "key": "b0",
-                     "actions": {
-                      "click": "click"
-                     }
-                    },
-                    "c": [
-                     {
-                      "k": "row",
-                      "p": {
-                       "align": "center",
-                       "gap": "xs",
-                       "role": "omp.btn",
-                       "title": "Collapse work tree",
-                       "key": "face"
-                      },
-                      "c": [
-                       {
-                        "k": "text",
-                        "p": {
-                         "text": "Collapse work tree",
-                         "wrap": "none",
-                         "key": "label"
-                        }
-                       }
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 }
-                ]
-               }
-              ]
-             }
-            ]
-           }
-          ]
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.stop",
+         "side": "right",
+         "spans": [
+          {
+           "t": "esc esc stop"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
          }
-        ]
+        }
        }
       ]
      }
@@ -6215,27 +5640,16 @@
           }
          },
          {
-          "k": "el",
+          "k": "icon",
           "p": {
-           "tag": "button",
-           "aria": "Copy message",
-           "class": "hermes-press",
+           "name": "copy",
+           "role": "omp.user.tool",
+           "title": "Copy message",
            "key": "copy",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "copy",
-             "role": "omp.user.tool",
-             "title": "Copy message",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        },
@@ -6474,8 +5888,48 @@
           "p": {
            "age": 0,
            "format": "short",
-           "key": "elapsed"
+           "key": "step"
           }
+         },
+         {
+          "k": "row",
+          "p": {
+           "align": "center",
+           "gap": "xs",
+           "role": "omp.working.turn",
+           "title": "This turn has run this long",
+           "key": "turn"
+          },
+          "c": [
+           {
+            "k": "text",
+            "p": {
+             "role": "omp.working.sep",
+             "text": "·",
+             "key": "sep"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "spans": [
+              {
+               "s": "dim",
+               "t": "turn"
+              }
+             ],
+             "key": "t"
+            }
+           },
+           {
+            "k": "elapsed",
+            "p": {
+             "age": 0,
+             "format": "short",
+             "key": "elapsed"
+            }
+           }
+          ]
          },
          {
           "k": "row",
@@ -6485,12 +5939,12 @@
           }
          },
          {
-          "k": "el",
+          "k": "row",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
+           "align": "center",
+           "gap": "xs",
            "role": "omp.working.stop",
+           "title": "Stop  esc esc",
            "key": "stop",
            "actions": {
             "click": "click"
@@ -6498,40 +5952,29 @@
           },
           "c": [
            {
-            "k": "row",
+            "k": "kbd",
             "p": {
-             "align": "center",
-             "gap": "xs",
-             "title": "Stop  esc esc",
-             "key": "face"
-            },
-            "c": [
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k"
-              }
-             },
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k2"
-              }
-             },
-             {
-              "k": "text",
-              "p": {
-               "text": "Stop",
-               "key": "t"
-              }
-             }
-            ]
+             "keys": [
+              "esc"
+             ],
+             "key": "k"
+            }
+           },
+           {
+            "k": "kbd",
+            "p": {
+             "keys": [
+              "esc"
+             ],
+             "key": "k2"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "text": "Stop",
+             "key": "t"
+            }
            }
           ]
          }
@@ -6579,7 +6022,7 @@
            "decor": [],
            "maxLines": 18,
            "placeholder": "Ask Hermes — / commands · @ files",
-           "sendable": false,
+           "sendable": true,
            "text": "",
            "key": "input"
           }
@@ -6644,198 +6087,72 @@
           }
          },
          {
-          "k": "el",
+          "k": "text",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
            "role": "omp.composer.stop",
+           "text": "Stop",
+           "title": "Stop  esc esc",
+           "tone": "error",
            "key": "stop",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "text",
-            "p": {
-             "text": "Stop",
-             "title": "Stop  esc esc",
-             "tone": "error",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        }
       ]
      },
      {
-      "k": "col",
+      "k": "status",
       "p": {
-       "key": "glide.below"
+       "role": "hermes.statusline",
+       "key": "statusline"
       },
       "c": [
        {
-        "k": "col",
+        "k": "seg",
         "p": {
-         "gap": "sm",
-         "role": "glide.dock",
-         "key": "w"
-        },
-        "c": [
-         {
-          "k": "col",
-          "p": {
-           "role": "glide.work-tree",
-           "key": "glide.work-tree"
-          },
-          "c": [
-           {
-            "k": "el",
-            "p": {
-             "tag": "div",
-             "key": "card",
-             "attrs": {
-              "data-glide-motion": "live",
-              "data-glide-enter": "yes"
-             }
-            },
-            "c": [
-             {
-              "k": "card",
-              "p": {
-               "head": [
-                {
-                 "t": "Work tree",
-                 "s": "strong"
-                },
-                {
-                 "t": "  LIVE",
-                 "s": "muted"
-                }
-               ],
-               "role": "glide.card",
-               "status": "running",
-               "key": "card"
-              },
-              "c": [
-               {
-                "k": "col",
-                "p": {
-                 "gap": "md",
-                 "role": "glide.body",
-                 "key": "body"
-                },
-                "c": [
-                 {
-                  "k": "tabs",
-                  "p": {
-                   "active": "files",
-                   "items": [
-                    {
-                     "id": "files",
-                     "label": [
-                      {
-                       "t": "FILES"
-                      },
-                      {
-                       "t": " 0",
-                       "s": "muted"
-                      }
-                     ]
-                    },
-                    {
-                     "id": "tasks",
-                     "label": [
-                      {
-                       "t": "FEATURES / TASKS"
-                      },
-                      {
-                       "t": " 1",
-                       "s": "muted"
-                      }
-                     ]
-                    }
-                   ],
-                   "role": "glide.tabs",
-                   "key": "p0"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.muted",
-                   "text": "Waiting for file tools…",
-                   "wrap": "word",
-                   "key": "p1"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.text",
-                   "text": "Working · 0 files · 1 requested · untracked",
-                   "wrap": "word",
-                   "key": "p2"
-                  }
-                 },
-                 {
-                  "k": "row",
-                  "p": {
-                   "align": "center",
-                   "gap": "sm",
-                   "role": "glide.actions",
-                   "wrap": true,
-                   "key": "p3"
-                  },
-                  "c": [
-                   {
-                    "k": "el",
-                    "p": {
-                     "tag": "button",
-                     "aria": "Collapse work tree",
-                     "class": "hermes-press",
-                     "key": "b0",
-                     "actions": {
-                      "click": "click"
-                     }
-                    },
-                    "c": [
-                     {
-                      "k": "row",
-                      "p": {
-                       "align": "center",
-                       "gap": "xs",
-                       "role": "omp.btn",
-                       "title": "Collapse work tree",
-                       "key": "face"
-                      },
-                      "c": [
-                       {
-                        "k": "text",
-                        "p": {
-                         "text": "Collapse work tree",
-                         "wrap": "none",
-                         "key": "label"
-                        }
-                       }
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 }
-                ]
-               }
-              ]
-             }
-            ]
-           }
-          ]
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.stop",
+         "side": "right",
+         "spans": [
+          {
+           "t": "esc esc stop"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
          }
-        ]
+        }
        }
       ]
      }
@@ -6848,49 +6165,16 @@
        "modal": true,
        "role": "omp.overlay.ask",
        "size": "md",
-       "key": "overlay-3"
+       "key": "prompt:r1"
       },
       "c": [
        {
         "k": "col",
         "p": {
-         "gap": "md",
+         "gap": "sm",
          "key": "body"
         },
         "c": [
-         {
-          "k": "md",
-          "p": {
-           "role": "omp.ask.question",
-           "text": "Allow this command?",
-           "key": "question"
-          }
-         },
-         {
-          "k": "row",
-          "p": {
-           "align": "start",
-           "gap": "xs",
-           "key": "why"
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "shield",
-             "tone": "warning",
-             "key": "icon"
-            }
-           },
-           {
-            "k": "md",
-            "p": {
-             "text": "**Flagged** · force push",
-             "key": "text"
-            }
-           }
-          ]
-         },
          {
           "k": "code",
           "p": {
@@ -6904,191 +6188,36 @@
           }
          },
          {
-          "k": "row",
+          "k": "tool",
           "p": {
-           "align": "center",
-           "gap": "sm",
-           "role": "omp.actions",
-           "key": "actions"
-          },
-          "c": [
-           {
-            "k": "spacer",
-            "p": {
-             "grow": 1,
-             "key": "fill"
-            }
-           },
-           {
-            "k": "el",
-            "p": {
-             "tag": "button",
-             "aria": "Deny",
-             "class": "hermes-press",
-             "key": "deny",
-             "actions": {
-              "click": "click"
-             }
-            },
-            "c": [
+           "ask": {
+            "allow": "Allow",
+            "deny": "Deny",
+            "scope": "once",
+            "scopes": [
              {
-              "k": "row",
-              "p": {
-               "align": "center",
-               "gap": "xs",
-               "role": "omp.btn",
-               "title": "Deny  Tell the agent not to run it · escape, n",
-               "key": "face"
-              },
-              "c": [
-               {
-                "k": "text",
-                "p": {
-                 "text": "Deny",
-                 "key": "label"
-                }
-               },
-               {
-                "k": "kbd",
-                "p": {
-                 "keys": [
-                  "escape"
-                 ],
-                 "key": "keys"
-                }
-               }
-              ]
-             }
-            ]
-           },
-           {
-            "k": "el",
-            "p": {
-             "tag": "button",
-             "aria": "Always allow",
-             "class": "hermes-press",
-             "key": "always",
-             "actions": {
-              "click": "click"
-             }
-            },
-            "c": [
+              "id": "once",
+              "label": "Only this time"
+             },
              {
-              "k": "row",
-              "p": {
-               "align": "center",
-               "gap": "xs",
-               "role": "omp.btn",
-               "title": "Always allow  Remember this approval for every session · a",
-               "key": "face"
-              },
-              "c": [
-               {
-                "k": "text",
-                "p": {
-                 "text": "Always allow",
-                 "key": "label"
-                }
-               },
-               {
-                "k": "kbd",
-                "p": {
-                 "keys": [
-                  "a"
-                 ],
-                 "key": "keys"
-                }
-               }
-              ]
-             }
-            ]
-           },
-           {
-            "k": "el",
-            "p": {
-             "tag": "button",
-             "aria": "Allow for this session",
-             "class": "hermes-press",
-             "key": "session",
-             "actions": {
-              "click": "click"
-             }
-            },
-            "c": [
+              "id": "session",
+              "label": "For this session"
+             },
              {
-              "k": "row",
-              "p": {
-               "align": "center",
-               "gap": "xs",
-               "role": "omp.btn",
-               "title": "Allow for this session  Allow matching commands until the session ends · s",
-               "key": "face"
-              },
-              "c": [
-               {
-                "k": "text",
-                "p": {
-                 "text": "Allow for this session",
-                 "key": "label"
-                }
-               },
-               {
-                "k": "kbd",
-                "p": {
-                 "keys": [
-                  "s"
-                 ],
-                 "key": "keys"
-                }
-               }
-              ]
+              "id": "always",
+              "label": "Always allow"
              }
-            ]
+            ],
+            "text": "force push"
            },
-           {
-            "k": "el",
-            "p": {
-             "tag": "button",
-             "aria": "Allow once",
-             "class": "hermes-press",
-             "key": "once",
-             "actions": {
-              "click": "click"
-             }
-            },
-            "c": [
-             {
-              "k": "row",
-              "p": {
-               "align": "center",
-               "gap": "xs",
-               "role": "omp.btn",
-               "title": "Allow once  Run it this time only · enter, y",
-               "tone": "accent",
-               "key": "face"
-              },
-              "c": [
-               {
-                "k": "text",
-                "p": {
-                 "text": "Allow once",
-                 "key": "label"
-                }
-               },
-               {
-                "k": "kbd",
-                "p": {
-                 "keys": [
-                  "enter"
-                 ],
-                 "key": "keys"
-                }
-               }
-              ]
-             }
-            ]
-           }
-          ]
+           "confirm": "scopes",
+           "frame": "inline",
+           "name": "bash",
+           "status": "ask",
+           "targetKind": "command",
+           "title": "Run",
+           "key": "approval"
+          }
          }
         ]
        }
@@ -7184,27 +6313,16 @@
           }
          },
          {
-          "k": "el",
+          "k": "icon",
           "p": {
-           "tag": "button",
-           "aria": "Copy message",
-           "class": "hermes-press",
+           "name": "copy",
+           "role": "omp.user.tool",
+           "title": "Copy message",
            "key": "copy",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "copy",
-             "role": "omp.user.tool",
-             "title": "Copy message",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        },
@@ -7443,8 +6561,48 @@
           "p": {
            "age": 0,
            "format": "short",
-           "key": "elapsed"
+           "key": "step"
           }
+         },
+         {
+          "k": "row",
+          "p": {
+           "align": "center",
+           "gap": "xs",
+           "role": "omp.working.turn",
+           "title": "This turn has run this long",
+           "key": "turn"
+          },
+          "c": [
+           {
+            "k": "text",
+            "p": {
+             "role": "omp.working.sep",
+             "text": "·",
+             "key": "sep"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "spans": [
+              {
+               "s": "dim",
+               "t": "turn"
+              }
+             ],
+             "key": "t"
+            }
+           },
+           {
+            "k": "elapsed",
+            "p": {
+             "age": 0,
+             "format": "short",
+             "key": "elapsed"
+            }
+           }
+          ]
          },
          {
           "k": "row",
@@ -7454,12 +6612,12 @@
           }
          },
          {
-          "k": "el",
+          "k": "row",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
+           "align": "center",
+           "gap": "xs",
            "role": "omp.working.stop",
+           "title": "Stop  esc esc",
            "key": "stop",
            "actions": {
             "click": "click"
@@ -7467,40 +6625,29 @@
           },
           "c": [
            {
-            "k": "row",
+            "k": "kbd",
             "p": {
-             "align": "center",
-             "gap": "xs",
-             "title": "Stop  esc esc",
-             "key": "face"
-            },
-            "c": [
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k"
-              }
-             },
-             {
-              "k": "kbd",
-              "p": {
-               "keys": [
-                "esc"
-               ],
-               "key": "k2"
-              }
-             },
-             {
-              "k": "text",
-              "p": {
-               "text": "Stop",
-               "key": "t"
-              }
-             }
-            ]
+             "keys": [
+              "esc"
+             ],
+             "key": "k"
+            }
+           },
+           {
+            "k": "kbd",
+            "p": {
+             "keys": [
+              "esc"
+             ],
+             "key": "k2"
+            }
+           },
+           {
+            "k": "text",
+            "p": {
+             "text": "Stop",
+             "key": "t"
+            }
            }
           ]
          }
@@ -7613,198 +6760,72 @@
           }
          },
          {
-          "k": "el",
+          "k": "text",
           "p": {
-           "tag": "button",
-           "aria": "Stop",
-           "class": "hermes-press",
            "role": "omp.composer.stop",
+           "text": "Stop",
+           "title": "Stop  esc esc",
+           "tone": "error",
            "key": "stop",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "text",
-            "p": {
-             "text": "Stop",
-             "title": "Stop  esc esc",
-             "tone": "error",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        }
       ]
      },
      {
-      "k": "col",
+      "k": "status",
       "p": {
-       "key": "glide.below"
+       "role": "hermes.statusline",
+       "key": "statusline"
       },
       "c": [
        {
-        "k": "col",
+        "k": "seg",
         "p": {
-         "gap": "sm",
-         "role": "glide.dock",
-         "key": "w"
-        },
-        "c": [
-         {
-          "k": "col",
-          "p": {
-           "role": "glide.work-tree",
-           "key": "glide.work-tree"
-          },
-          "c": [
-           {
-            "k": "el",
-            "p": {
-             "tag": "div",
-             "key": "card",
-             "attrs": {
-              "data-glide-motion": "live",
-              "data-glide-enter": "yes"
-             }
-            },
-            "c": [
-             {
-              "k": "card",
-              "p": {
-               "head": [
-                {
-                 "t": "Work tree",
-                 "s": "strong"
-                },
-                {
-                 "t": "  LIVE",
-                 "s": "muted"
-                }
-               ],
-               "role": "glide.card",
-               "status": "running",
-               "key": "card"
-              },
-              "c": [
-               {
-                "k": "col",
-                "p": {
-                 "gap": "md",
-                 "role": "glide.body",
-                 "key": "body"
-                },
-                "c": [
-                 {
-                  "k": "tabs",
-                  "p": {
-                   "active": "files",
-                   "items": [
-                    {
-                     "id": "files",
-                     "label": [
-                      {
-                       "t": "FILES"
-                      },
-                      {
-                       "t": " 0",
-                       "s": "muted"
-                      }
-                     ]
-                    },
-                    {
-                     "id": "tasks",
-                     "label": [
-                      {
-                       "t": "FEATURES / TASKS"
-                      },
-                      {
-                       "t": " 1",
-                       "s": "muted"
-                      }
-                     ]
-                    }
-                   ],
-                   "role": "glide.tabs",
-                   "key": "p0"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.muted",
-                   "text": "Waiting for file tools…",
-                   "wrap": "word",
-                   "key": "p1"
-                  }
-                 },
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.text",
-                   "text": "Working · 0 files · 1 requested · untracked",
-                   "wrap": "word",
-                   "key": "p2"
-                  }
-                 },
-                 {
-                  "k": "row",
-                  "p": {
-                   "align": "center",
-                   "gap": "sm",
-                   "role": "glide.actions",
-                   "wrap": true,
-                   "key": "p3"
-                  },
-                  "c": [
-                   {
-                    "k": "el",
-                    "p": {
-                     "tag": "button",
-                     "aria": "Collapse work tree",
-                     "class": "hermes-press",
-                     "key": "b0",
-                     "actions": {
-                      "click": "click"
-                     }
-                    },
-                    "c": [
-                     {
-                      "k": "row",
-                      "p": {
-                       "align": "center",
-                       "gap": "xs",
-                       "role": "omp.btn",
-                       "title": "Collapse work tree",
-                       "key": "face"
-                      },
-                      "c": [
-                       {
-                        "k": "text",
-                        "p": {
-                         "text": "Collapse work tree",
-                         "wrap": "none",
-                         "key": "label"
-                        }
-                       }
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 }
-                ]
-               }
-              ]
-             }
-            ]
-           }
-          ]
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.stop",
+         "side": "right",
+         "spans": [
+          {
+           "t": "esc esc stop"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
          }
-        ]
+        }
        }
       ]
      }
@@ -7899,27 +6920,16 @@
           }
          },
          {
-          "k": "el",
+          "k": "icon",
           "p": {
-           "tag": "button",
-           "aria": "Copy message",
-           "class": "hermes-press",
+           "name": "copy",
+           "role": "omp.user.tool",
+           "title": "Copy message",
            "key": "copy",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "copy",
-             "role": "omp.user.tool",
-             "title": "Copy message",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        },
@@ -8200,156 +7210,73 @@
           }
          },
          {
-          "k": "el",
+          "k": "kbd",
           "p": {
-           "tag": "button",
-           "aria": "Send",
-           "class": "hermes-press",
+           "keys": [
+            "enter"
+           ],
            "role": "omp.composer.send",
+           "title": "Send  ⏎",
            "key": "send",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "kbd",
-            "p": {
-             "keys": [
-              "enter"
-             ],
-             "title": "Send  ⏎",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        }
       ]
      },
      {
-      "k": "col",
+      "k": "status",
       "p": {
-       "key": "glide.below"
+       "role": "hermes.statusline",
+       "key": "statusline"
       },
       "c": [
        {
-        "k": "col",
+        "k": "seg",
         "p": {
-         "gap": "sm",
-         "role": "glide.dock",
-         "key": "w"
-        },
-        "c": [
-         {
-          "k": "col",
-          "p": {
-           "role": "glide.work-tree.receipt",
-           "key": "glide.work-tree"
-          },
-          "c": [
-           {
-            "k": "el",
-            "p": {
-             "tag": "div",
-             "key": "card",
-             "attrs": {
-              "data-glide-motion": "still",
-              "data-glide-enter": "yes"
-             }
-            },
-            "c": [
-             {
-              "k": "card",
-              "p": {
-               "head": [
-                {
-                 "t": "Work tree",
-                 "s": "strong"
-                },
-                {
-                 "t": "  RECEIPT",
-                 "s": "muted"
-                }
-               ],
-               "role": "glide.card",
-               "status": "done",
-               "key": "card"
-              },
-              "c": [
-               {
-                "k": "col",
-                "p": {
-                 "gap": "md",
-                 "role": "glide.body",
-                 "key": "body"
-                },
-                "c": [
-                 {
-                  "k": "text",
-                  "p": {
-                   "role": "glide.text",
-                   "text": "Turn ended · 0 files · 1 requested · untracked",
-                   "wrap": "word",
-                   "key": "p0"
-                  }
-                 },
-                 {
-                  "k": "row",
-                  "p": {
-                   "align": "center",
-                   "gap": "sm",
-                   "role": "glide.actions",
-                   "wrap": true,
-                   "key": "p1"
-                  },
-                  "c": [
-                   {
-                    "k": "el",
-                    "p": {
-                     "tag": "button",
-                     "aria": "Show work tree",
-                     "class": "hermes-press",
-                     "key": "b0",
-                     "actions": {
-                      "click": "click"
-                     }
-                    },
-                    "c": [
-                     {
-                      "k": "row",
-                      "p": {
-                       "align": "center",
-                       "gap": "xs",
-                       "role": "omp.btn",
-                       "title": "Show work tree",
-                       "key": "face"
-                      },
-                      "c": [
-                       {
-                        "k": "text",
-                        "p": {
-                         "text": "Show work tree",
-                         "wrap": "none",
-                         "key": "label"
-                        }
-                       }
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 }
-                ]
-               }
-              ]
-             }
-            ]
-           }
-          ]
+         "priority": 9,
+         "role": "hermes.statusline.brand",
+         "spans": [
+          {
+           "t": "☤ hermes"
+          }
+         ],
+         "key": "brand"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 1,
+         "side": "right",
+         "spans": [
+          {
+           "s": "muted",
+           "t": "⇧⏎ newline"
+          }
+         ],
+         "key": "newline"
+        }
+       },
+       {
+        "k": "seg",
+        "p": {
+         "priority": 10,
+         "role": "hermes.statusline.send",
+         "side": "right",
+         "spans": [
+          {
+           "t": "⏎ send"
+          }
+         ],
+         "key": "action",
+         "actions": {
+          "click": "click"
          }
-        ]
+        }
        }
       ]
      }
@@ -8444,27 +7371,16 @@
           }
          },
          {
-          "k": "el",
+          "k": "icon",
           "p": {
-           "tag": "button",
-           "aria": "Copy message",
-           "class": "hermes-press",
+           "name": "copy",
+           "role": "omp.user.tool",
+           "title": "Copy message",
            "key": "copy",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "copy",
-             "role": "omp.user.tool",
-             "title": "Copy message",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        },
@@ -8602,27 +7518,16 @@
         },
         "c": [
          {
-          "k": "el",
+          "k": "icon",
           "p": {
-           "tag": "button",
-           "aria": "Copy answer",
-           "class": "hermes-press",
+           "name": "copy",
+           "role": "omp.turn.copy",
+           "title": "Copy answer",
            "key": "copy",
            "actions": {
             "click": "click"
            }
-          },
-          "c": [
-           {
-            "k": "icon",
-            "p": {
-             "name": "copy",
-             "role": "omp.turn.copy",
-             "title": "Copy answer",
-             "key": "face"
-            }
-           }
-          ]
+          }
          }
         ]
        }
@@ -8654,13 +7559,6 @@
    }
   },
   {
-   "method": "config.get",
-   "params": {
-    "key": "full",
-    "session_id": "s1"
-   }
-  },
-  {
    "method": "config.set",
    "params": {
     "key": "show_reasoning",
@@ -8669,7 +7567,7 @@
    }
   },
   {
-   "method": "plugin.glide.viewer.set",
+   "method": "plugin.hermes-tern.viewer.set",
    "params": {
     "session_id": "s1",
     "pid": "<PID>",
@@ -8683,7 +7581,7 @@
    }
   },
   {
-   "method": "plugin.glide.pull_requests.linked",
+   "method": "plugin.hermes-tern.pull_requests.linked",
    "params": {
     "session_id": "s1"
    }
@@ -8692,14 +7590,6 @@
    "method": "session.control.read",
    "params": {
     "session_id": "s1"
-   }
-  },
-  {
-   "method": "config.get",
-   "params": {
-    "key": "full",
-    "session_id": "s1",
-    "profile": "work"
    }
   },
   {

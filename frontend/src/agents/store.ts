@@ -16,9 +16,9 @@ import type { LiveSessionId } from '../core/ids.js'
 import { Poller } from '../core/poller.js'
 import type { Subagent, ToolCall } from '../model.js'
 import type { Transcript } from '../transcript/store.js'
+import { record } from '../wire/json.js'
 import { rpc } from '../wire/rpc.js'
 
-import { eventOwner, foldOwnedEvent } from './ownership.js'
 import {
   applyListRow,
   applyOutcome,
@@ -30,8 +30,10 @@ import {
   endReported,
   endUnseen,
   findRow,
+  foldEvent,
   isRunning,
   type ListRow,
+  OUTCOME_UNKNOWN,
   nestedChild,
   type Owners,
   ownersOf,
@@ -48,6 +50,8 @@ export interface AgentsHost {
   changed(): void
   /** A subagent ended (the PRs it linked may be new). */
   agentEnded?(): void
+  /** An agent the session spawned, seen running in this pane, has ended now: once per agent (its line in the transcript). */
+  agentFinished?(a: Subagent): void
 }
 
 const POLL_MS = 1000
@@ -58,7 +62,7 @@ export class Agents {
   readonly #host: AgentsHost
   /** The poll: while a row needs the list, and while the followed agent's transcript can grow. */
   readonly #poller = new Poller({
-    cadence: () => (this.running().length || this.#followedGrows() ? POLL_MS : 'off'),
+    cadence: () => (this.#needsList() || this.#followedGrows() ? POLL_MS : 'off'),
     run: ticket => this.#round(ticket)
   })
   /** The next round polls `subagent.list` even with nothing running (a resumed session's probe). */
@@ -75,8 +79,12 @@ export class Agents {
   readonly #unseen = new WeakMap<Subagent, number>()
   /** Rows whose end the host heard of. */
   readonly #ended = new WeakSet<Subagent>()
+  /** Rows seen running in this pane: only their ends are news (a resumed history's are not). */
+  readonly #seenRunning = new WeakSet<Subagent>()
+  /** Rows whose end agentFinished told. */
+  readonly #finished = new WeakSet<Subagent>()
   /** The agent the hub shows: its transcript is read while it can grow. */
-  #followed: readonly Subagent[] = []
+  #followed: Subagent | undefined
   /** What each followed agent's transcript read gave, by subagent id. */
   readonly #transcripts = new Map<string, SubagentTranscript>()
   /**
@@ -113,7 +121,7 @@ export class Agents {
 
     this.#listed.clear()
     this.#transcripts.clear()
-    this.#followed = []
+    this.#followed = undefined
   }
 
   /**
@@ -136,6 +144,8 @@ export class Agents {
       }
     }
 
+    this.#watchEnds()
+
     if (bare) {
       // A probe during a round in flight runs right after it.
       this.#probe = true
@@ -146,37 +156,39 @@ export class Agents {
   }
 
   /**
-   * A gateway-routed subagent event mutates only the delegation with a proven owner, including
-   * an older background call or a resumed call with an attached child. An explicit foreign id
-   * is never redirected to the most recent task; id-less legacy events require unique ownership.
+   * A `subagent.*` event, folded into the rows of the delegate_task call whose card shows its
+   * subagent. A background delegation reports after its turn ended (maybe after newer turns
+   * started), so that call is found by the row it already holds or by its delegation id first.
    */
   apply(type: SubagentEventType, event: SubagentEventPayload, at = Date.now()) {
-    const transcript = this.#host.transcript
-    const call = eventOwner(transcript.delegations(), event)
+    const call = this.#callOf(event)
     const listed = this.#needsList()
 
     if (call) {
-      transcript.mutateCall(call, c => {
-        foldOwnedEvent(c, type, event, at)
-        const agent = c.subagents?.find(a => a.id === (event.subagent_id ?? `task-${event.task_index}`))
-
-        if (agent) {
-          this.#streamed.add(agent)
-        }
-      })
+      this.#host.transcript.mutateCall(call, c => this.#streamed.add(foldEvent(c, { at, event, type })))
+      this.#watchEnds()
     }
 
-    if (call || (!listed && this.#needsList())) {
+    // A nested child started: the list poll starts for it.
+    if (!listed && this.#needsList()) {
       this.#poller.poke()
     }
   }
 
-  /** Read the exposed tree contexts, one timeline, or none after the hub closes. */
-  follow(agents: Subagent | readonly Subagent[] | undefined) {
-    const next = agents === undefined ? [] : 'id' in agents ? [agents] : agents
-    if (next.length === this.#followed.length && next.every((a, i) => a === this.#followed[i])) return
-    this.#followed = [...next]
-    if (next.some(a => !this.#visibleAgents().includes(a))) this.#poller.poke()
+  /**
+   * The agent the hub shows (undefined when it closes). Its stored transcript is read now and
+   * then every second while it can grow; one agent at a time.
+   */
+  follow(a: Subagent | undefined) {
+    if (a === this.#followed) {
+      return
+    }
+
+    this.#followed = a
+
+    if (a) {
+      this.#poller.poke()
+    }
   }
 
   /** Queues steering text into a running agent; the owner answers `queued` or `rejected`. */
@@ -244,6 +256,7 @@ export class Agents {
     }
 
     if (changed) {
+      this.#watchEnds()
       this.#host.changed()
     }
   }
@@ -275,16 +288,28 @@ export class Agents {
 
   /** The followed agent's transcript may still grow (or was never read). */
   #followedGrows(): boolean {
-    return this.#followed.some(a => !this.#transcripts.get(a.id)?.finished)
+    const a = this.#followed
+
+    return Boolean(a && !this.#transcripts.get(a.id)?.finished)
   }
 
-  #visibleAgents(): Subagent[] {
-    return this.#host.transcript.delegations().flatMap(call =>
-      (call.subagents ?? []).filter(isRunning).slice(0, 4)
+  /**
+   * The delegate_task call whose card shows the event's subagent: the one holding its row (or its
+   * parent's, for a nested child), else the one that dispatched its delegation, else the newest.
+   */
+  #callOf(event: SubagentEventPayload): ToolCall | undefined {
+    const transcript = this.#host.transcript
+    const shown = [...this.#owners()].find(([a]) => a.id === event.subagent_id || (event.parent_id && a.id === event.parent_id))
+    const id = event.delegation_id
+
+    return (
+      shown?.[1] ??
+      (id ? transcript.delegations().findLast(c => record(c.result)?.['delegation_id'] === id) : undefined) ??
+      transcript.lastCall(c => c.name === 'delegate_task')
     )
   }
 
-  /** One round: list state, visible Task progress, and the followed agent's transcript. */
+  /** One round: the list when a probe or a row needs it, then the followed agent's transcript. */
   async #round(ticket: Ticket) {
     const probe = this.#probe
     this.#probe = false
@@ -294,18 +319,10 @@ export class Agents {
       await this.#poll(changed, ticket)
     }
 
-    const visible = this.#visibleAgents()
-    for (const a of this.#followed) {
-      if (!visible.includes(a)) visible.push(a)
-    }
+    const a = this.#followed
 
-    for (const a of visible) {
-      if (!ticket.isCurrent()) {
-        return
-      }
-      if (await this.#readTranscript(a)) {
-        changed.add(a)
-      }
+    if (a && ticket.isCurrent() && (await this.#readTranscript(a))) {
+      changed.add(a)
     }
 
     // Another session was adopted meanwhile: these rows are not its rows.
@@ -315,6 +332,7 @@ export class Agents {
 
     if (changed.size) {
       changed.forEach(x => this.#touch(x))
+      this.#watchEnds()
       this.#host.changed()
     }
   }
@@ -414,11 +432,6 @@ export class Agents {
 
     try {
       if (!(await t.read())) {
-        // An ended child with nothing stored: its timeline is empty, not still loading.
-        if (t.finished && !a.steps) {
-          a.steps = []
-          return true
-        }
         return false
       }
     } catch {
@@ -438,6 +451,26 @@ export class Agents {
     if (!isRunning(a) && !this.#ended.has(a)) {
       this.#ended.add(a)
       this.#host.agentEnded?.()
+    }
+  }
+
+  /**
+   * Notes each agent running now, and tells the host of each one seen running that has ended since:
+   * the end of an agent this pane never saw run (a resumed history's) is old news. A row that left
+   * the list with no word on how it ended waits for the delegation's completion (settle) to say.
+   */
+  #watchEnds() {
+    for (const a of this.all()) {
+      if (isRunning(a)) {
+        this.#seenRunning.add(a)
+      } else if (this.#seenRunning.has(a) && !this.#finished.has(a) && a.exitReason !== OUTCOME_UNKNOWN) {
+        this.#finished.add(a)
+
+        // The session's own agents only: a nested child's end is its parent's business.
+        if (!a.depth) {
+          this.#host.agentFinished?.(a)
+        }
+      }
     }
   }
 

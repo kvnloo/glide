@@ -7,12 +7,11 @@ import type { ToolCall } from '../../../model.js'
 import { PROCESS_LOOK } from '../../../processes/look.js'
 import { isRunning as processRuns, processElapsed, processIdOf, processTone, processVerdict, watchersOf } from '../../../processes/store.js'
 import { primaryNode } from '../../../processes/widgets/view.js'
-import { terminalAsyncNotifyNeedsAttention, terminalMaskedNeedsAttention, terminalRecreationNeedsAttention, type TerminalDetail } from '../../../tools/terminal.js'
+import type { TerminalDetail } from '../../../tools/terminal.js'
 import { commandDisplayText } from '../../../vendor/t3code/commandLabel.js'
 import { commandLine, describeCommand } from '../../describe.js'
 import { duration, flat } from '../../format.js'
 import { age } from '../../time.js'
-import { pressable } from '../../ui/button.js'
 import type { Card, ToolView } from '../types.js'
 
 /**
@@ -49,9 +48,6 @@ function bashCard(call: ToolCall, d: TerminalDetail, instead?: JSX.Element): Car
   const command = commandOf(call, d)
   const line = commandLine(command)
   const running = call.outcome.kind === 'running'
-  const recreated = terminalRecreationNeedsAttention(call, d)
-  const masked = terminalMaskedNeedsAttention(call, d)
-  const asyncNotify = terminalAsyncNotifyNeedsAttention(call, d)
 
   // The head says what the step is for and shows the command on one line, so it never grows
   // when the card opens; a command longer than that line opens into the body, above its output.
@@ -61,14 +57,10 @@ function bashCard(call: ToolCall, d: TerminalDetail, instead?: JSX.Element): Car
         ? [<code key="cmd" lang="bash" max={{ h: '12lines' }} role="omp.tool.command" text={command} />]
         : []),
       ...(instead ? [instead] : output ? [<ansi follow key="out" max={{ h: '20lines' }} text={output} />] : []),
-      ...(error ? [<text key="err" role="omp.tool.error" spans={[{ s: 'error', t: error }]} wrap="word" />] : []),
-      ...(recreated ? [<text key="recreated" role="omp.tool.notice" spans={[{ s: 'muted', t: 'Hermes reports the execution environment was recreated; background processes and unpersisted files may be lost.' }]} wrap="word" />] : []),
-      ...(masked ? [<text key="masked" role="omp.tool.notice" spans={[{ s: 'muted', t: 'Hermes reports that exit 0 may mask a failure in an earlier command.' }]} wrap="word" />] : []),
-      ...(asyncNotify ? [<text key="async-notify" role="omp.tool.notice" spans={[{ s: 'muted', t: 'Hermes reported that async process notifications were unavailable for this session.' }]} wrap="word" />] : [])
+      ...(error ? [<text key="err" role="omp.tool.error" spans={[{ s: 'error', t: error }]} wrap="word" />] : [])
     ],
-    folded: !recreated && !masked && !asyncNotify,
+    folded: true,
     lang: 'bash',
-    ...((recreated || masked || asyncNotify) ? { meta: [...(recreated ? ['Environment recreated; state may be lost'] : []), ...(masked ? ['Exit 0 may mask failure'] : []), ...(asyncNotify ? ['Async notifications unavailable'] : [])] } : {}),
     name: 'bash',
     preview: { tail: running ? 4 : 3 },
     // A short command is the head's target; a longer one shows whole in the body instead.
@@ -108,10 +100,18 @@ function processLine(call: ToolCall, id: string, now: number): JSX.Element {
   const p = call.process
   const live = !p || processRuns(p)
   const tone = p ? processTone(p.state.status) : 'muted'
+  // Why the card draws no chart, where its glance would be.
+  const note = p?.chart?.state === 'fallback' ? p.chart.note : undefined
 
-  return pressable(
-    { action: `open-process=${id}`, key: 'process', menu: [`open-process=${id}`], name: `Process ${p ? processVerdict(p) : 'starting'}: open in the Background sheet` },
-    <row align="center" gap="xs" key="face" role="omp.tool.process" title="Open in the Background sheet  ⌥J">
+  return (
+    <row
+      actions={{ click: `open-process=${id}`, menu: [`open-process=${id}`] }}
+      align="center"
+      gap="xs"
+      key="process"
+      role="omp.tool.process"
+      title={`${note ? `${note}\n` : ''}Open in the Background sheet (the shells pill opens it too)  ⌥J`}
+    >
       {p && live ? (
         <spinner key="state-icon" style="dots" tone="accent" />
       ) : (

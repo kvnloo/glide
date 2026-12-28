@@ -3,7 +3,7 @@
 // ask sheet uses (`omp.overlay.ask`, its options and action row), which Tern's chat styles size
 // like the composer and read to show the pane as waiting for input.
 
-import type { ServerRequest } from '@hermes/shared/json-rpc-channel'
+import type { ServerRequest } from '../wire/requests.js'
 import type { JSX, Key } from '@stencil-hq/tern'
 
 import { optional } from '../core/assert.js'
@@ -17,14 +17,16 @@ export interface Option {
   detail?: string
   recommended?: boolean
   checked?: boolean
-  /** A radio (the default), a checkbox, or the Other row. */
+  /** The key that picks it, drawn at the row's end. */
+  key?: string
+  /** A radio (the default), a checkbox, or the Other row (with a checkbox in a multiple choice). */
   role?: 'omp.ask.check' | 'omp.ask.option' | 'omp.ask.other' | 'omp.ask.other.check'
 }
 
 /** Ctrl+C on a question sheet declines it, as Esc does (the TUI's `cancelOverlayFromCtrlC`). */
-export const isCtrlC = (k: Key) => k.ctrl && !k.alt && !k.meta && !k.shift && k.name === 'c'
+export const isCtrlC = (k: Key) => k.ctrl && k.name === 'c'
 
-/** The option list `listKey`, its items keyed under node `id`; selection and activation never submit a request themselves. */
+/** The option list `listKey`, its items keyed under node `id`; a click selects, a double click or Enter picks. */
 export function optionList(
   listKey: string,
   id: string,
@@ -59,6 +61,7 @@ export function optionList(
         <item
           key={o.id}
           {...optional('detail', o.detail ? [o.role?.startsWith('omp.ask.other') ? { s: 'dim', t: o.detail } : { t: o.detail }] : undefined)}
+          {...optional('hint', o.key ? [o.key] : undefined)}
           {...optional('icon', o.checked ? 'check' : undefined)}
           label={[{ t: o.label }]}
           role={o.role ?? 'omp.ask.option'}

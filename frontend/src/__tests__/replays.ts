@@ -4,15 +4,15 @@
 // event did to the pane.
 import { readFileSync } from 'node:fs'
 
-import type { Key, Node } from '@stencil-hq/tern'
+import type { Key } from '@stencil-hq/tern'
 import { expect } from 'vitest'
 
 import { parseJson, record } from '../wire/json.js'
 
-import { type Call, FakeGateway, fakeTern, key, must, type Reply, settle, topNodes } from './fakes.js'
+import { type Call, FakeGateway, fakeTern, key, type Reply, settle } from './fakes.js'
 
 /** One scripted step: type text, press a key, or feed the next `feed` lines of the fixture. */
-export type Step = { type: string } | { press: string; mods?: Partial<Key> } | { feed: number } | { click: string }
+export type Step = { type: string } | { press: string; mods?: Partial<Key> } | { feed: number }
 
 export interface Replay {
   /** The fixture's name under fixtures/ (no extension). */
@@ -23,37 +23,17 @@ export interface Replay {
 
 /** The session the gateway starts on ready. */
 const started: Record<string, Reply> = {
-  'session.create': () => ({ info: { profile_name: 'work', stored_session_id: 's1' }, session_id: 's1', subscription_id: 'sub1' }),
-  'session.resume': p => ({ execution_generation: 1, info: { profile_name: 'work', stored_session_id: p['session_id'] }, revision: 1, session_id: p['session_id'] }),
+  'session.create': () => ({ info: { stored_session_id: 's1' }, session_id: 's1', subscription_id: 'sub1' }),
+  'session.resume': p => ({ execution_generation: 1, info: { stored_session_id: p['session_id'] }, revision: 1, session_id: p['session_id'] }),
   'setup.status': () => ({ provider_configured: true })
 }
 
 /** The replays, by name: each one's fixture, the gateway's answers and the scripted steps. */
 export const replays: Record<string, Replay> = {
-  'context usage, its snapshot, and a later usage tick': {
-    fixture: 'context-meter',
-    replies: {
-      ...started,
-      'session.context_breakdown': () => ({
-        categories: [{ color: 'accent', id: 'conversation', label: 'Conversation', tokens: 250 }],
-        context_estimated: true, context_max: 1000, context_percent: 25, context_source: 'estimate',
-        context_used: 250, estimated_total: 250, model: 'fake-model'
-      })
-    },
-    steps: [{ feed: 1 }, { feed: 1 }, { click: 'omp.composer.context.action' }, { press: 'escape' }, { feed: 1 }]
-  },
-
   'a turn with tool calls': {
     fixture: 'turn-tools',
     replies: started,
-    // t3 reports tool.progress twice and t4 writes a file: the live tool-progress card's meter and tree (GL-108).
-    steps: [{ feed: 1 }, { type: 'list the files' }, { press: 'enter' }, { feed: 3 }, { feed: 2 }, { feed: 2 }, { feed: 2 }, { feed: 2 }, { feed: 2 }, { feed: 3 }]
-  },
-
-  'an ask_control choice answered with the arrows and Enter while the turn ends': {
-    fixture: 'ask-control',
-    replies: started,
-    steps: [{ feed: 1 }, { type: 'set up the demo' }, { press: 'enter' }, { feed: 1 }, { feed: 2 }, { press: 'down' }, { press: 'enter' }, { feed: 1 }]
+    steps: [{ feed: 1 }, { type: 'list the files' }, { press: 'enter' }, { feed: 3 }, { feed: 2 }, { feed: 2 }, { feed: 3 }]
   },
 
   'a prompt queued behind the turn, steered, and one that starts after it': {
@@ -82,6 +62,25 @@ export const replays: Record<string, Replay> = {
     ]
   },
 
+  'a reply the user redirected while it streamed': {
+    fixture: 'redirect-reply',
+    replies: {
+      ...started,
+      'config.get': p => (p['key'] === 'busy' ? { value: 'interrupt' } : {}),
+      'session.redirect': () => ({ status: 'redirected' })
+    },
+    steps: [
+      { feed: 1 },
+      { type: 'split it into its own step' },
+      { press: 'enter' },
+      { feed: 4 },
+      { type: 'only claim when we know' },
+      { press: 'enter' },
+      { feed: 2 },
+      { feed: 1 }
+    ]
+  },
+
   '/compress, then a resume': {
     fixture: 'compress-resume',
     replies: {
@@ -91,7 +90,7 @@ export const replays: Record<string, Replay> = {
         p['session_id'] === 'old'
           ? {
               execution_generation: 1,
-              info: { profile_name: 'work', stored_session_id: 'old', title: 'Old chat' },
+              info: { stored_session_id: 'old', title: 'Old chat' },
               messages: [
                 { content: 'what changed?', role: 'user' },
                 { content: 'Nothing yet.', role: 'assistant' }
@@ -99,7 +98,7 @@ export const replays: Record<string, Replay> = {
               session_id: 'old',
               subscription_id: 'sub-old'
             }
-          : { execution_generation: 1, info: { profile_name: 'work', stored_session_id: p['session_id'] }, revision: 1, session_id: p['session_id'] }
+          : { execution_generation: 1, info: { stored_session_id: p['session_id'] }, revision: 1, session_id: p['session_id'] }
     },
     steps: [
       { feed: 1 },
@@ -114,31 +113,6 @@ export const replays: Record<string, Replay> = {
       { press: 'enter' },
       { feed: 1 }
     ]
-  },
-
-  'agent wait tiles: fan-out overflow, progress and completion': {
-    fixture: 'agent-wait-tiles',
-    replies: started,
-    steps: [
-      { feed: 1 },
-      { type: 'delegate the audit' },
-      { press: 'enter' },
-      { feed: 4 },
-      { feed: 1 },
-      { feed: 1 },
-      { feed: 1 },
-      { feed: 4 },
-      { feed: 1 },
-      { feed: 1 },
-      { feed: 1 },
-      { feed: 4 }
-    ]
-  },
-
-  'agent wait tiles: solo pending, active and settled': {
-    fixture: 'agent-wait-solo',
-    replies: started,
-    steps: [{ feed: 1 }, { type: 'delegate one audit' }, { press: 'enter' }, { feed: 3 }, { feed: 1 }, { feed: 1 }, { feed: 1 }, { feed: 1 }]
   },
 
   'an approval and a clarify question': {
@@ -179,7 +153,7 @@ export const fixture = (name: string) => logLines(new URL(`./fixtures/${name}.js
 
 /** A short name for `step`, for the snapshot. */
 function label(step: Step): string {
-  return 'feed' in step ? `feed ${step.feed}` : 'type' in step ? `type ${step.type}` : 'click' in step ? `click ${step.click}` : `press ${step.mods?.alt ? 'alt+' : ''}${step.press}`
+  return 'feed' in step ? `feed ${step.feed}` : 'type' in step ? `type ${step.type}` : `press ${step.mods?.alt ? 'alt+' : ''}${step.press}`
 }
 
 /** What a replay leaves: its answers to server requests, the frame after each step, and the requests sent. */
@@ -197,13 +171,10 @@ export async function replay({ fixture: name, replies, steps }: Replay): Promise
   const { App } = await import('../app/chat.js')
   const lines = fixture(name)
   const gw = new FakeGateway({ replies })
-  // Golden frames use en-US, 12-hour host time; other tests exercise the SDK's 24-hour default.
-  const tern = fakeTern({ cols: 100, draws: true, hour12: true })
+  const tern = fakeTern({ cols: 100, draws: true })
   const answers: unknown[] = []
   const app = new App(tern.session, gw.client, '1.0.0')
   void app.run()
-  // Load the real adapter before recording frames, independent of module-cache timing.
-  await app.stores.workTree.ready()
 
   const press = async (k: Key) => {
     for (let turns = 0; !tern.reading; turns++) {
@@ -249,10 +220,6 @@ export async function replay({ fixture: name, replies, steps }: Replay): Promise
       }
 
       next += step.feed
-    } else if ('click' in step) {
-      const walk = (nodes: readonly Node[]): Node[] => nodes.flatMap(n => [n, ...walk(n.children)])
-      const target = must(walk(topNodes(tern.region('dock'))).find(n => n.props['role'] === step.click))
-      must(target.handlers?.onClick)({ act: 'click', ev: 'action', id: 'test', raw: {}, sf: 'hermes' })
     } else if ('type' in step) {
       for (const ch of step.type) {
         await press(key(ch, { text: ch }))

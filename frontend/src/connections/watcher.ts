@@ -6,16 +6,17 @@
 
 import type { ConnectionAnswer } from '@hermes/shared/gateway-events'
 
-import type { Ticket } from '../core/epoch.js'
 import { errorText, rpcErrorCode } from '../core/errors.js'
 import { toolCallId } from '../core/ids.js'
 import { Poller } from '../core/poller.js'
 import type { ToolCall } from '../model.js'
+import type { Overlay, OverlayHost } from '../overlays/overlay.js'
 import type { Transcript } from '../transcript/store.js'
 import { record } from '../wire/json.js'
 import { type Requester, rpc } from '../wire/rpc.js'
 
 import { cardRef, CONNECT_TOOL, CONTINUE, type ConnectTarget, type LiveOp, POLL_MS, resultCard } from './cards.js'
+import { connectEnvOverlay } from './envOverlay.js'
 import { answers, applyFrame, type LiveCard, liveCard, liveOpen, minutesLeft, opParams, respondParams, retryParams, verbOf } from './live.js'
 
 /** The gateway's refusal for an operation it no longer holds (tui_gateway/connector_refusals.py UNKNOWN_OPERATION). */
@@ -32,13 +33,17 @@ export interface WatcherHost {
   changed(): void
   /** Opens `url` in the browser. */
   openUrl(url: string): void
+  /** Opens a modal sheet (for MCP `required_env` credential collection). */
+  openOverlay?(overlay: Overlay): void
+  /** Closes an opened modal sheet. */
+  closeOverlay?(overlay: Overlay): void
 }
 
 /** Follows the open connect cards; one owner for the poll. */
 export class ConnectWatcher {
   readonly #host: WatcherHost
   /** The poll: every POLL_MS while some card is watched. */
-  readonly #poller: Poller = new Poller({ cadence: () => (this.#open ? POLL_MS : 'off'), run: async ticket => this.#tick(ticket) })
+  readonly #poller: Poller = new Poller({ cadence: () => (this.#open ? POLL_MS : 'off'), run: async () => this.#tick() })
   /** Some card's operation is still open (the last poll found one not settled). */
   #open = false
   /** The minutes each open live card's hint last showed. */
@@ -150,9 +155,31 @@ export class ConnectWatcher {
     this.#row(ref, name, (call, target) => this.#answer(call, `skip:${name}`, answers.skip(target)))
   }
 
-  /** A live card's Connect on MCP app `name`: the gateway starts its install. */
+  /** A live card's primary action on MCP app `name`: prompts for required/editable secrets or approves directly. */
   approve(ref: string, name: string) {
-    this.#row(ref, name, (call, target) => verbOf(target) === 'approve' && this.#answer(call, `approve:${name}`, answers.approve(target)))
+    this.#row(ref, name, (call, target) => {
+      if (verbOf(target) !== 'approve') {
+        return
+      }
+
+      const needsPrompt = Boolean(target.envFields?.length && (target.needs?.length || target.state === 'failed'))
+
+      if (needsPrompt && this.#host.openOverlay && this.#host.closeOverlay) {
+        const host: OverlayHost = {
+          changed: () => this.#host.changed(),
+          close: overlay => this.#host.closeOverlay?.(overlay),
+          open: overlay => this.#host.openOverlay?.(overlay)
+        }
+
+        this.#host.openOverlay(
+          connectEnvOverlay(host, target, env => this.#answer(call, `approve:${name}`, answers.approve(target, env)))
+        )
+
+        return
+      }
+
+      this.#answer(call, `approve:${name}`, answers.approve(target))
+    })
   }
 
   /** A live card's Try again on app `name`, whose link failed or expired: the gateway mints a new one. */
@@ -173,11 +200,11 @@ export class ConnectWatcher {
     this.#poller.dispose()
   }
 
-  #tick(ticket: Ticket) {
+  #tick() {
     let open = false
 
     for (const call of this.#host.transcript.calls(CONNECT_TOOL)) {
-      open = this.#tickLive(call, ticket) || open
+      open = this.#tickLive(call) || open
     }
 
     this.#open = open
@@ -187,7 +214,7 @@ export class ConnectWatcher {
    * One live card's poll: settled by its call's result once the tool returned (the settling frame
    * may not have come), else its status read again. True while it is open.
    */
-  #tickLive(call: ToolCall, ticket: Ticket): boolean {
+  #tickLive(call: ToolCall): boolean {
     const card = call.connect
 
     if (card?.op && card.settled === 'stopped' && call.result !== undefined) {
@@ -223,14 +250,10 @@ export class ConnectWatcher {
     const op = card.op
 
     rpc(this.#host.gw, 'connectors.operation.status', opParams(op)).then(
-      frame => {
-        if (ticket.isCurrent()) {
-          this.#apply(call, frame)
-        }
-      },
+      frame => this.#apply(call, frame),
       (error: unknown) => {
         // The gateway holds no such operation: it settled, and the frame that said so never came.
-        if (ticket.isCurrent() && rpcErrorCode(error) === UNKNOWN_OPERATION && call.connect?.op?.id === op.id) {
+        if (rpcErrorCode(error) === UNKNOWN_OPERATION && call.connect?.op?.id === op.id) {
           this.#settle(call, 'stopped')
         }
       }

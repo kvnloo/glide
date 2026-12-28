@@ -9,8 +9,6 @@ import { errorText } from '../core/errors.js'
 import type { Attachments } from '../draft/attachments.js'
 import type { Composer } from '../draft/composer.js'
 import { dispatchError, execRefusal } from '../hermes/slashErrors.js'
-import type { ReportTicket } from '../operations.js'
-import { isReportCommand } from '../reports.js'
 import type { SessionLifecycle } from '../session/lifecycle.js'
 import type { Transcript } from '../transcript/store.js'
 import type { Prompt } from '../turn/prompt.js'
@@ -58,7 +56,7 @@ export function commandEnvelope(raw: unknown): CommandEnvelope {
 }
 
 /** Runs `/name arg`; `resolve`: expand a typed alias or prefix through the catalog first. */
-export async function runSlash(text: string, cx: SlashCx, resolve = true, literal = false): Promise<void> {
+export async function runSlash(text: string, cx: SlashCx, resolve = true): Promise<void> {
   const [typed = '', ...rest] = text.slice(1).split(/\s+/)
   const name = typed.toLowerCase()
   const arg = rest.join(' ')
@@ -66,7 +64,7 @@ export async function runSlash(text: string, cx: SlashCx, resolve = true, litera
 
   if (local) {
     try {
-      const handled = await local.run(cx.host, arg, literal)
+      const handled = await local.run(cx.host, arg)
 
       if (local.name === 'reload-skills') {
         cx.catalog.reset()
@@ -89,8 +87,7 @@ export async function runSlash(text: string, cx: SlashCx, resolve = true, litera
   const { sid } = ticket
   const stale = () => !ticket.isCurrent()
 
-  // Explicit reports claim their sheet before a catalog request could race an approval.
-  if (resolve && !isReportCommand(name, arg)) {
+  if (resolve) {
     // Sessionless (starting, or the backend is down), only this frontend's own commands resolve.
     const to = resolveSlashName(name, sid ? await cx.catalog.get(sid) : undefined)
 
@@ -105,8 +102,7 @@ export async function runSlash(text: string, cx: SlashCx, resolve = true, litera
     }
 
     if (to) {
-      // A catalog resolution is not proof that its target was typed by the user.
-      return runSlash(`/${to.name}${arg ? ` ${arg}` : ''}`, cx, false, true)
+      return runSlash(`/${to.name}${arg ? ` ${arg}` : ''}`, cx, false)
     }
   }
 
@@ -115,12 +111,6 @@ export async function runSlash(text: string, cx: SlashCx, resolve = true, litera
   }
 
   const title = `/${name}${arg ? ` ${arg}` : ''}`
-  const report = isReportCommand(name, arg) ? { ticket: cx.host.operations.begin(title, sid) } : undefined
-
-  // No read or action may be dispatched beneath an approval or secret modal.
-  if (report && !report.ticket) {
-    return
-  }
 
   try {
     const r = await rpc(cx.gw, 'slash.exec', { command: text.slice(1), session_id: sid })
@@ -129,7 +119,7 @@ export async function runSlash(text: string, cx: SlashCx, resolve = true, litera
       return
     }
 
-    await dispatched(r, cx, { arg, title, ...(report ? { report } : {}) })
+    await dispatched(r, cx, { arg, title })
   } catch (error) {
     if (stale()) {
       return
@@ -138,11 +128,7 @@ export async function runSlash(text: string, cx: SlashCx, resolve = true, litera
     const refusal = execRefusal(name, error)
 
     if (refusal.kind === 'notice') {
-      if (report) {
-        cx.host.operations.finish(report.ticket, 'Hermes report is unavailable.', 'unavailable')
-      } else {
-        cx.transcript.notice(refusal.text, refusal.tone)
-      }
+      cx.transcript.notice(refusal.text, refusal.tone)
     } else {
       try {
         const r = await rpc(cx.gw, 'command.dispatch', { arg, name, session_id: sid })
@@ -151,17 +137,13 @@ export async function runSlash(text: string, cx: SlashCx, resolve = true, litera
           return
         }
 
-        await dispatched(r, cx, { arg, title, ...(report ? { report } : {}) })
+        await dispatched(r, cx, { arg, title })
       } catch (dispatchFailure) {
         if (stale()) {
           return
         }
 
-        if (report) {
-          cx.host.operations.finish(report.ticket, 'Hermes report is unavailable.', 'unavailable')
-        } else {
-          cx.transcript.notice(dispatchError(name, dispatchFailure), 'error')
-        }
+        cx.transcript.notice(dispatchError(name, dispatchFailure), 'error')
       }
     }
   }
@@ -173,27 +155,8 @@ export async function runSlash(text: string, cx: SlashCx, resolve = true, litera
  * Acts on a slash.exec / command.dispatch answer: output, a skill or message to send, an alias
  * or a prefill. `title` heads its output panel; `arg` follows an alias.
  */
-export async function dispatched(raw: unknown, cx: SlashCx, { arg, report, title }: {
-  arg: string
-  title: string
-  report?: { ticket: ReportTicket | undefined }
-}): Promise<void> {
+export async function dispatched(raw: unknown, cx: SlashCx, { arg, title }: { arg: string; title: string }): Promise<void> {
   const { dispatch: d, output, warning } = commandEnvelope(raw)
-
-  // Only output envelopes for explicit read-only command forms enter a sheet.
-  // Action dispatches (skill, send, prefill, alias) retain their existing path.
-  if (report && (!d || d.type === 'exec' || d.type === 'plugin')) {
-    const text = d ? d.output : output
-    cx.host.operations.finish(report.ticket,
-      text?.trim() ? text : 'Hermes returned no report text.',
-      text?.trim() ? 'ready' : 'unavailable')
-
-    return
-  }
-
-  if (report) {
-    cx.host.operations.withdraw(report.ticket)
-  }
 
   if (warning) {
     cx.transcript.notice(warning, 'warning')
@@ -218,9 +181,7 @@ export async function dispatched(raw: unknown, cx: SlashCx, { arg, report, title
       return
 
     case 'alias':
-      // A gateway-supplied alias target is not typed shell authority, even if the original
-      // invocation was typed. Any nested /queue must keep its argument literal.
-      return runSlash(`/${d.target}${arg ? ` ${arg}` : ''}`, cx, true, true)
+      return runSlash(`/${d.target}${arg ? ` ${arg}` : ''}`, cx)
 
     case 'skill':
       // `message` is the expanded skill body for the model; the transcript shows the invocation.
@@ -240,6 +201,6 @@ export async function dispatched(raw: unknown, cx: SlashCx, { arg, report, title
         cx.transcript.notice(d.notice)
       }
 
-      cx.composer.set(d.message, { literal: true })
+      cx.composer.set(d.message)
   }
 }

@@ -1,20 +1,18 @@
 // The turn as it streams: its start, text, reasoning and Mixture-of-Agents steps, its tool calls,
 // the todo list, its end, and the status lines (retries, compaction) that label the working line.
 
+import { trackPromptSuggestion } from '@hermes/shared/prompt-suggestion'
+
 import type { Agents } from '../../agents/store.js'
 import { toolCallId } from '../../core/ids.js'
-import type { HostLifecycle } from '../../host-lifecycle.js'
-import type { PullRequests } from '../../github/store.js'
+import type { LinkedPrs } from '../../prs/linked.js'
 import type { ToolCall } from '../../model.js'
 import type { SessionState } from '../../session/state.js'
 import { statusEffect } from '../../status.js'
 import type { Compactions } from '../../transcript/compactions.js'
 import type { Transcript } from '../../transcript/store.js'
-import { toTodos } from '../../transcript/todos.js'
-import type { TodoHud } from '../../todo-hud.js'
 import type { Activity } from '../../turn/activity.js'
 import { afterMessageComplete, afterToolComplete, type MessageFanout, type ToolFanout } from '../../turn/fanout.js'
-import type { ToolProgressCards } from '../../../../glide/frontend/toolProgress.js'
 import type { PromptQueue } from '../../turn/queue.js'
 import type { EventOf, Handlers, Outcome } from '../dispatch.js'
 import { moaLabel, moaReferenceLabel } from '../moa.js'
@@ -39,13 +37,11 @@ export interface TurnCx extends ToolFanout, MessageFanout {
     | 'toolComplete'
     | 'toolStart'
   > & { readonly compactions: Pick<Compactions, 'compacted' | 'compacting' | 'uncompact'> }
-  readonly todoHud: Pick<TodoHud, 'update'>
   readonly activity: Pick<Activity, 'endBusy' | 'endCompaction' | 'relabel' | 'turnStarted'>
   readonly agents: Pick<Agents, 'scan' | 'settle'>
-  readonly prs: Pick<PullRequests, 'onCall' | 'poke'>
-  readonly session: Pick<SessionState, 'usage'>
-  readonly hostLifecycle: Pick<HostLifecycle, 'finish'>
-  readonly queue: { readonly server: Pick<PromptQueue['server'], 'settlesQueuedRow'>; count(): number }
+  readonly prs: Pick<LinkedPrs, 'onCall'>
+  readonly session: Pick<SessionState, 'suggestion' | 'usage'>
+  readonly queue: { readonly server: Pick<PromptQueue['server'], 'settlesQueuedRow'> }
   /** The backend warnings shown already. */
   readonly warned: Warned
   /** The working line's words for a call (view/workLogModel.ts): one that just started, and one the model still writes. */
@@ -56,8 +52,6 @@ export interface TurnCx extends ToolFanout, MessageFanout {
   summarize(delay?: number): void
   /** Asks for a render. */
   changed(): void
-  /** The turn's live tool-progress card (turn/progressCard.ts), where the app has inline cards. */
-  readonly toolProgress?: Pick<ToolProgressCards, 'progress' | 'settle' | 'track'>
 }
 
 /** `( •_•)>⌐■-■ cogitating...` → `Cogitating…`: hermes's kawaii status without the face. */
@@ -76,7 +70,14 @@ function moaStep(ev: EventOf<'moa.aggregating' | 'moa.phase' | 'moa.progress'>, 
 
 /** The turn's events. */
 export const turnHandlers = {
+  'prompt.suggestion': (ev, cx) => {
+    cx.session.suggestion = trackPromptSuggestion(cx.session.suggestion, ev)
+
+    return 'render'
+  },
+
   'message.start': (ev, cx) => {
+    cx.session.suggestion = trackPromptSuggestion(cx.session.suggestion, ev)
     // The turn owns the working row from here: a send's late answer no longer ends it.
     cx.activity.turnStarted()
 
@@ -92,7 +93,7 @@ export const turnHandlers = {
   },
 
   'message.delta': (ev, cx) => {
-    cx.transcript.text(ev.payload?.text ?? '')
+    cx.transcript.text(ev.payload?.text ?? '', Date.now(), ev.payload ?? {})
     cx.activity.relabel('Writing…')
 
     return 'render'
@@ -150,15 +151,6 @@ export const turnHandlers = {
       cx.activity.relabel(call ? cx.labels.busy(call) : `Running ${ev.payload.name}…`)
       // vision_analyze names its image up front.
       cx.showImage(call)
-      cx.toolProgress?.track()
-    }
-
-    return 'render'
-  },
-
-  'tool.progress': (ev, cx) => {
-    if (ev.payload) {
-      cx.toolProgress?.progress(ev.payload)
     }
 
     return 'render'
@@ -168,16 +160,13 @@ export const turnHandlers = {
     if (ev.payload) {
       cx.transcript.toolComplete(ev.payload)
       afterToolComplete(ev.payload, cx)
-      cx.toolProgress?.track()
     }
 
     return 'render'
   },
 
   'todo.updated': (ev, cx) => {
-    const snapshot = toTodos(ev.payload?.todos ?? [])
-    cx.todoHud.update(snapshot)
-    cx.transcript.todos(snapshot)
+    cx.transcript.todos(ev.payload?.todos ?? [])
 
     return 'render'
   },
@@ -188,14 +177,8 @@ export const turnHandlers = {
       return 'quiet'
     }
 
-    // Only the final turn in a queued batch merits an attention alert.
-    const followup = cx.queue.count() > 0
+    cx.session.suggestion = trackPromptSuggestion(cx.session.suggestion, ev)
     afterMessageComplete(ev.payload ?? {}, cx)
-    cx.toolProgress?.settle()
-
-    if (!followup) {
-      cx.hostLifecycle.finish(ev.payload?.status)
-    }
 
     return 'render'
   },

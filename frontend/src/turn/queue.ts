@@ -14,7 +14,6 @@ import { admissionOf, type Requester, rpc } from '../wire/rpc.js'
 import { steerTurn } from './control.js'
 import { IMAGE_ONLY_PROMPT, type Prompt, shownText, userText } from './prompt.js'
 import { type OwnAdmission, ServerQueue, type ServerQueued } from './serverQueue.js'
-import { type Parked, submitFailureNotice } from './submitOutcome.js'
 
 /** A prompt this pane admitted into the shared gateway's queue: as entered (for Edit), and the text sent. */
 export interface Admitted {
@@ -35,13 +34,17 @@ interface Held {
  * pane's row in the shared gateway's queue. Both have Edit, and Steer while `steer` says so.
  * `sending`: this pane's row still on its way to the gateway; `foreign`: another window's row
  * (`elsewhere`: queued there or before a reconnect; `unknown`: its turn's outcome is unknown).
- * The last two are shown, not acted on.
+ * The last two are shown, not acted on, except that an `unknown` row offers Discard. `why`: why a row that cannot steer waits, shown on it (a
+ * prompt with images, Hermes' own follow-up turn); a row that can steer says nothing.
  */
 export type QueuedRow =
-  | { kind: 'local'; text: string; steer: boolean }
-  | { kind: 'mine'; text: string; steer: boolean }
-  | { kind: 'sending'; text: string }
-  | { kind: 'foreign'; text: string; note: 'elsewhere' | 'unknown' }
+  | { kind: 'local'; text: string; steer: boolean; why?: string | undefined }
+  | { kind: 'mine'; text: string; steer: boolean; why?: string | undefined }
+  | { kind: 'sending'; text: string; why?: string | undefined }
+  | { kind: 'foreign'; text: string; note: 'elsewhere' | 'unknown'; why?: string | undefined }
+
+/** Why a prompt with images waits: a steer (and a redirect) carries text only (session.steer). */
+export const IMAGES_WAIT = 'has images: waits for this turn'
 
 /** What the prompt queue reaches of the app. */
 export interface QueueHost {
@@ -64,16 +67,12 @@ export interface QueueHost {
   send(prompt: Prompt): void
   /** `prompt` with its `{!cmd}`s run; undefined when one failed (the host put it back in the composer). */
   expanded(sid: LiveSessionId, prompt: Prompt): Promise<{ images: Image[]; text: string } | undefined>
-  /** Refuse stale images and restore the entire unsent prompt before serialization. */
-  allowImages(sid: LiveSessionId, prompt: Prompt): boolean
 }
 
 /** The prompts waiting behind the turn: held here, then the shared gateway's queue. */
 export class PromptQueue {
   /** Prompts held here until they can be sent: no session yet, or a switch in flight. */
   #held: Held[] = []
-  /** Prompts whose submission failed after the view left their session: back once it is shown again. */
-  #parked: Parked[] = []
   /** The shared gateway's queue for this session: its FIFO, this pane's admissions, the bubbles they owe. */
   readonly server = new ServerQueue<Admitted>()
   readonly #host: QueueHost
@@ -111,21 +110,6 @@ export class PromptQueue {
     return Boolean(head)
   }
 
-  /**
-   * Puts a failed submission back in the composer and says why, if session `sid` is still shown;
-   * otherwise keeps it for that session, never for the one shown now.
-   */
-  returnFailed(ticket: SessionTicket, prompt: Prompt, notice: Parked['notice']) {
-    const host = this.#host
-
-    if (ticket.isCurrent()) {
-      host.transcript.notice(notice.text, notice.tone)
-      host.restore(prompt)
-    } else if (ticket.sid) {
-      this.#parked.push({ notice, prompt, sid: ticket.sid })
-    }
-  }
-
   /** Prompts waiting behind the turn: this pane's own queue, then the shared gateway's. */
   count(): number {
     return this.#held.length + this.server.queued().length
@@ -133,21 +117,28 @@ export class PromptQueue {
 
   /** The dock's queued rows, in count()'s order, with what each one's Edit and Steer can do. */
   rows(): QueuedRow[] {
-    const steer = this.#host.busy()
+    const busy = this.#host.busy()
+    const own = (images: number) => ({ steer: busy && !images, why: busy && images ? IMAGES_WAIT : undefined })
 
     return [
-      ...this.#held.map(({ prompt: p }): QueuedRow => ({ kind: 'local', steer, text: userText(shownText(p), p.images) })),
+      ...this.#held.map(({ prompt: p }): QueuedRow => ({ kind: 'local', ...own(p.images.length), text: userText(shownText(p), p.images) })),
       ...this.server.queued().map((q): QueuedRow => {
         switch (q.kind) {
-          case 'theirs':
-            return { kind: 'foreign', note: q.row.status === 'unknown' ? 'unknown' : 'elsewhere', text: internalNotice(q.text) ?? q.text }
+          case 'theirs': {
+            // Hermes' own row (a delegation's or a process's completion) is a whole turn of its own:
+            // the gateway never steers it into the running one.
+            const notice = internalNotice(q.text)
+            const why = notice ? (busy ? 'Hermes picks it up after this turn' : 'Hermes picks it up next') : undefined
+
+            return { kind: 'foreign', note: q.row.status === 'unknown' ? 'unknown' : 'elsewhere', text: notice ?? q.text, why }
+          }
 
           // Withdrawing it needs the gateway's id for it: until prompt.submit answers it is on its way.
           case 'sending':
             return { kind: 'sending', text: q.text }
 
           case 'mine':
-            return { kind: 'mine', steer: steer && !q.own.item.prompt.images.length, text: q.text }
+            return { kind: 'mine', ...own(q.own.item.prompt.images.length), text: q.text }
         }
       })
     ]
@@ -167,8 +158,6 @@ export class PromptQueue {
     if (!ready || !ticket.isCurrent()) {
       return
     }
-
-    if (!host.allowImages(sid, prompt)) return
 
     const own: OwnAdmission<Admitted> = {
       admission: { kind: 'submitting' },
@@ -201,7 +190,10 @@ export class PromptQueue {
       if (own.admission.kind === 'submitting') {
         this.server.drop(own)
 
-        this.returnFailed(ticket, prompt, submitFailureNotice(error, 'queued'))
+        if (ticket.isCurrent()) {
+          host.transcript.notice(`Not queued: ${errorText(error)}. Your message is back in the composer.`, 'error')
+          host.restore(prompt)
+        }
       }
     }
 
@@ -305,10 +297,37 @@ export class PromptQueue {
     })
   }
 
+  /**
+   * A row's Discard: tells the gateway that the turn at `index`, whose outcome is unknown, will not
+   * finish (prompt.resolve_unknown), so the prompts queued behind it run. The gateway's next pending
+   * list drops the row; a refusal leaves it and says why.
+   */
+  discard(index: number) {
+    const host = this.#host
+    const ticket = host.ticket()
+    const { sid } = ticket
+    const q = this.server.queued()[index - this.#held.length]
+
+    if (!sid || q?.kind !== 'theirs' || q.row.status !== 'unknown') {
+      return
+    }
+
+    const { admission_id, execution_generation } = q.row
+
+    if (execution_generation === undefined) {
+      return host.transcript.notice('Could not discard the turn: the gateway did not say which run it was.', 'error')
+    }
+
+    rpc(host.gw, 'prompt.resolve_unknown', { admission_id, execution_generation, session_id: sid }).catch((error: unknown) => {
+      if (ticket.isCurrent()) {
+        host.transcript.notice(`Could not discard the turn: ${errorText(error)}`, 'error')
+        host.changed()
+      }
+    })
+  }
+
   /** Sends the oldest held prompt once the session is adopted and idle (no turn, switch or startup image pending). */
   drain() {
-    this.#unpark()
-
     if (!this.#host.canDrain()) {
       return
     }
@@ -318,25 +337,6 @@ export class PromptQueue {
     if (next) {
       this.#host.send(next.prompt)
     }
-  }
-
-  /** Once the view shows a parked prompt's session again, it goes back into the composer. */
-  #unpark() {
-    const { sid } = this.#host.ticket()
-    const back = this.#parked.filter(p => p.sid === sid)
-
-    if (!back.length) {
-      return
-    }
-
-    this.#parked = this.#parked.filter(p => p.sid !== sid)
-
-    for (const p of back) {
-      this.#host.transcript.notice(p.notice.text, p.notice.tone)
-      this.#host.restore(p.prompt)
-    }
-
-    this.#host.changed()
   }
 
   /** The shared gateway's queued row at dock index `index`, if this pane can act on it. */

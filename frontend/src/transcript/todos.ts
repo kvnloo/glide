@@ -38,7 +38,6 @@ export function currentTodos(entries: readonly Entry[]): Todo[] | undefined {
       continue
     }
 
-    if (e.todos !== undefined) return e.todos
     const hit = e.blocks.findLast(b => b.kind === 'tool' && b.call.todos?.length)
 
     if (hit?.kind === 'tool') {
@@ -47,6 +46,36 @@ export function currentTodos(entries: readonly Entry[]): Todo[] | undefined {
   }
 
   return undefined
+}
+
+/** O(1) cache for `currentTodos()`, keyed by entries array, length, and last turn's revision. */
+export class TodoCache {
+  #entries: readonly Entry[] | undefined
+  #len = -1
+  #last: Entry | undefined
+  #lastRev = -1
+  #value: Todo[] | undefined
+
+  invalidate() {
+    this.#entries = undefined
+  }
+
+  read(entries: readonly Entry[]): Todo[] | undefined {
+    const last = entries.at(-1)
+    const lastRev = last && last.kind === 'turn' ? last.rev : -1
+
+    if (this.#entries === entries && this.#len === entries.length && this.#last === last && this.#lastRev === lastRev) {
+      return this.#value
+    }
+
+    this.#entries = entries
+    this.#len = entries.length
+    this.#last = last
+    this.#lastRev = lastRev
+    this.#value = currentTodos(entries)
+
+    return this.#value
+  }
 }
 
 /** A todo call's list from its detail: the whole list, or with `merge` a patch on `current`. */

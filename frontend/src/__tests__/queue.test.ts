@@ -1,4 +1,3 @@
-import { JsonRpcGatewayError } from '@hermes/shared/json-rpc-channel'
 import { Node, type NodeJson } from '@stencil-hq/tern'
 import { describe, expect, it } from 'vitest'
 
@@ -6,13 +5,12 @@ import { admissionId, inputId, type LiveSessionId, liveSessionId } from '../core
 import type { Image } from '../draft/attachments.js'
 import { sessionTicket } from '../session/state.js'
 import type { Prompt } from '../turn/prompt.js'
-import { busyHint } from '../turn/busyInput.js'
 import { PromptQueue, type QueuedRow, type QueueHost } from '../turn/queue.js'
 import { dockNodes } from '../view/dock.js'
 import type { PendingRow, PendingStatus } from '../wire/schemas.js'
 
 import { dockActions, dockContext } from './dockFakes.js'
-import { faceJson, FakeGateway, settle } from './fakes.js'
+import { FakeGateway, settle } from './fakes.js'
 
 const S1 = liveSessionId('s1')
 const image: Image = { mime: 'image/png', name: 'shot.png', path: '/uploads/1.png' }
@@ -38,7 +36,6 @@ function setup({ busy = true, canDrain = false, sid = S1 }: { busy?: boolean; ca
   const log: string[] = []
   const state = { busy, canDrain, sid }
   const host: QueueHost = {
-    allowImages: () => true,
     busy: () => state.busy,
     canDrain: () => state.canDrain,
     changed: () => undefined,
@@ -75,7 +72,7 @@ describe('PromptQueue', () => {
     expect(t.queue.count()).toBe(6)
     expect(t.queue.rows()).toEqual([
       { kind: 'local', steer: true, text: 'held' },
-      { kind: 'local', steer: true, text: '/skill\n\n📎 1 image' },
+      { kind: 'local', steer: false, text: '/skill\n\n📎 1 image', why: 'has images: waits for this turn' },
       { kind: 'foreign', note: 'elsewhere', text: 'theirs' },
       { kind: 'foreign', note: 'unknown', text: 'lost' },
       { kind: 'mine', steer: true, text: 'mine' },
@@ -94,8 +91,8 @@ describe('PromptQueue', () => {
     t.queue.server.update([{ ...row('x', 'queued'), user: `[IMPORTANT: Background process proc_1 exited (exit code 0).${footer}` }])
 
     expect(t.queue.rows()).toEqual([
-      { kind: 'foreign', note: 'elsewhere', text: 'Background command exited' },
-      { kind: 'mine', steer: false, text: 'look\n\n📎 1 image' }
+      { kind: 'foreign', note: 'elsewhere', text: 'Background command exited', why: 'Hermes picks it up after this turn' },
+      { kind: 'mine', steer: false, text: 'look\n\n📎 1 image', why: 'has images: waits for this turn' }
     ])
   })
 
@@ -105,7 +102,7 @@ describe('PromptQueue', () => {
     expect(t.gw.sent('prompt.submit')).toEqual([{ queued: true, session_id: 's1', submission_id: expect.any(String), text: 'first' }])
 
     t.gw.handlers.set('prompt.submit', () => {
-      throw new JsonRpcGatewayError('queue_full', { code: 4009 })
+      throw new Error('queue_full')
     })
     await t.queue.admit(S1, typed('second'))
 
@@ -253,11 +250,11 @@ describe('PromptQueue', () => {
 
 /** The dock's queued rows as drawn: icon, title, text, badges and actions. */
 function drawn(queued: QueuedRow[], steer = true) {
-  const rows = dockNodes(dockContext({ queue: { canSteer: steer, hint: busyHint('queue'), rows: queued } }), dockActions()).flatMap(n => (n instanceof Node && n.props['role'] === 'omp.queue' ? n.toJSON().c ?? [] : []))
+  const rows = dockNodes(dockContext({ queue: { canSteer: steer, rows: queued } }), dockActions()).flatMap(n => (n instanceof Node && n.props['role'] === 'omp.queue' ? n.toJSON().c ?? [] : []))
   const prop = (n: NodeJson, name: string) => n.p?.[name]
 
   return rows.map(r => ({
-    actions: (r.c ?? []).map(faceJson).flatMap(c => (prop(c, 'role') === 'omp.queue.steer' ? ['steer'] : prop(c, 'role') === 'omp.queue.edit' ? ['edit'] : [])),
+    actions: (r.c ?? []).flatMap(c => (prop(c, 'role') === 'omp.queue.steer' ? ['steer'] : prop(c, 'role') === 'omp.queue.edit' ? ['edit'] : [])),
     badges: (r.c ?? []).filter(c => c.k === 'badge' && prop(c, 'key') === 'note').map(c => prop(c, 'text')),
     icon: r.c?.filter(c => c.k === 'icon').map(c => prop(c, 'name'))[0],
     title: prop(r, 'title')
@@ -266,14 +263,14 @@ function drawn(queued: QueuedRow[], steer = true) {
 
 describe('the dock’s queued rows', () => {
   it('draws a held row with Edit, and Steer while a turn runs', () => {
-    const look = { badges: [], icon: 'corner-down-right', title: 'Queued' }
+    const look = { badges: [], icon: 'corner-down-right', title: 'Queued: sent as the next prompt when this turn ends; Steer sends it into this turn now' }
 
     expect(drawn([{ kind: 'local', steer: true, text: 'a' }])).toEqual([{ ...look, actions: ['steer', 'edit'] }])
     expect(drawn([{ kind: 'local', steer: true, text: 'a' }], false)).toEqual([{ ...look, actions: ['edit'] }])
   })
 
   it("draws this pane's admission with Edit, and Steer unless it carries images", () => {
-    const look = { badges: [], icon: 'corner-down-right', title: 'Queued' }
+    const look = { badges: [], icon: 'corner-down-right', title: 'Queued: sent as the next prompt when this turn ends; Steer sends it into this turn now' }
 
     expect(drawn([{ kind: 'mine', steer: true, text: 'a' }])).toEqual([{ ...look, actions: ['steer', 'edit'] }])
     expect(drawn([{ kind: 'mine', steer: false, text: 'a' }])).toEqual([{ ...look, actions: ['edit'] }])

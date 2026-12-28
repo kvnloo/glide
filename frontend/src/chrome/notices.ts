@@ -1,14 +1,19 @@
 // The gateway's keyed `notification.show` notices (credits, a slow start) on the status strip.
 // Mirrors Hermes' ui-tui/src/app/createGatewayEventHandler.ts (notification.show/clear) and
-// turnController's keyed notice. Notices projects bounded gateway attention; NoticeStrip owns
-// the single expiry timer and freezes short-lived arrivals while the Tern pane is hidden.
+// turnController's keyed notice. Notices is the list; NoticeStrip owns it with the timer that
+// re-renders when a `ttl` one expires, so the strip drops it on time.
 
 import type { NoticeEntry } from '../model.js'
 
-import { Dispatches, type AttentionPayload } from './attention.js'
-
 /** A `notification.show` payload. */
-export type NoticePayload = AttentionPayload
+export interface NoticePayload {
+  text?: string
+  level?: string
+  kind?: string
+  ttl_ms?: number | null
+  key?: string | null
+  id?: string | null
+}
 
 /** A notice on the status strip. */
 export interface Notice {
@@ -19,71 +24,58 @@ export interface Notice {
   expires?: number
 }
 
-/** A read-only snapshot; indent every line so gateway text cannot create Markdown links or controls. */
-export function noticeReport(items: readonly Notice[]): string {
-  if (!items.length) {
-    return 'No retained notices at the time this report was opened.'
-  }
+const TONES: Record<string, NoticeEntry['tone']> = { error: 'error', success: 'success', warn: 'warning', warning: 'warning' }
 
-  const lines = items.flatMap(item => [`[${item.tone}] ${item.text}`, ''])
-  return ['Snapshot at open time. Up to eight notices are retained. On overflow, only the newest sticky error and the newest notice are protected; others may have been omitted.', '',
-    ...lines.flatMap(line => line.split(/\r\n|\r|\n/).map(part => `    ${part}`))].join('\n')
-}
-
-/** Flatten gateway text for the single-line notice strip without turning it into markup. */
-export function noticeLine(text: string): string {
-  return text.replace(/\s+/g, ' ').trim()
-}
-
-/** One projection for notices, backed by the bounded Hermes attention reducer. */
+/**
+ * The session's out-of-band notices, by key: a show replaces the notice with its key, a clear
+ * drops only its key (a late clear never wipes a newer notice), and a `ttl` one expires. The
+ * newest live one is the one shown.
+ */
 export class Notices {
-  readonly #items = new Dispatches()
+  #list: Notice[] = []
+  #seq = 0
 
-  show(p: NoticePayload, now = Date.now(), hidden = false): Notice | undefined {
-    if (!p.text?.trim()) {
+  /** Adds or replaces the notice; returns it (undefined for an empty one). */
+  show(p: NoticePayload, now = Date.now()): Notice | undefined {
+    const text = p.text?.trim()
+
+    if (!text) {
       return undefined
     }
-    this.#items.show(p, now, hidden)
 
-    return this.current(now)
+    const key = p.key || p.id || `n${++this.#seq}`
+    const ttl = p.kind === 'ttl' && typeof p.ttl_ms === 'number' && p.ttl_ms > 0 ? p.ttl_ms : undefined
+    const notice: Notice = { key, text, tone: TONES[p.level ?? ''] ?? 'info', ...(ttl ? { expires: now + ttl } : {}) }
+    this.#list = [...this.#list.filter(n => n.key !== key), notice]
+
+    return notice
   }
 
-  /** Clear a visible or deferred key; unkeyed clears never erase other notices. */
+  /** Drops the notice with `key`; true when one went. */
   clear(key: string | undefined): boolean {
-    return key !== undefined && this.#items.clear(key)
+    const before = this.#list.length
+    this.#list = this.#list.filter(n => n.key !== key)
+
+    return this.#list.length !== before
   }
 
+  /** The newest notice still live at `now`. */
   current(now = Date.now()): Notice | undefined {
-    return this.active(now).at(-1)
+    this.#list = this.#list.filter(n => !n.expires || n.expires > now)
+
+    return this.#list.at(-1)
   }
 
-  /** The retained gateway notices, oldest first; a snapshot, not durable history. */
-  active(now = Date.now()): Notice[] {
-    return this.#items.active(now).map(item => ({
-      key: item.key,
-      text: noticeLine(item.text),
-      tone: item.level === 'warn' ? 'warning' : item.level,
-      ...(item.expiresAt !== null ? { expires: item.expiresAt } : {})
-    }))
+  /** When the next `ttl` notice expires, if one is live. */
+  nextExpiry(): number | undefined {
+    const at = this.#list.flatMap(n => (n.expires ? [n.expires] : []))
+
+    return at.length ? Math.min(...at) : undefined
   }
 
-  /** The newest retained error, if another notice is currently shown. */
-  otherError(now = Date.now()): Notice | undefined {
-    const items = this.active(now)
-    const latest = items.at(-1)
-    return items.toReversed().find(item => item.tone === 'error' && item.key !== latest?.key)
-  }
-
-  nextExpiry(now = Number.NEGATIVE_INFINITY): number | undefined {
-    return this.#items.nextExpiry(now) ?? undefined
-  }
-
-  resume(now = Date.now()) {
-    this.#items.resume(now)
-  }
-
+  /** Forgets every notice (another session is shown). */
   reset() {
-    this.#items.reset()
+    this.#list = []
   }
 }
 
@@ -103,7 +95,6 @@ export class NoticeStrip {
   readonly #host: NoticeStripHost
   readonly #notices = new Notices()
   #timer: NodeJS.Timeout | undefined
-  #visible = true
 
   constructor(host: NoticeStripHost) {
     this.#host = host
@@ -111,14 +102,13 @@ export class NoticeStrip {
 
   /** Adds or replaces the notice, and re-arms the expiry render. */
   show(p: NoticePayload) {
-    this.#notices.show(p, Date.now(), !this.#visible)
+    this.#notices.show(p)
     this.#arm()
   }
 
   /** Drops the notice with `key`. */
   clear(key: string | undefined) {
     this.#notices.clear(key)
-    this.#arm()
   }
 
   /** The notice the strip shows at `now`. */
@@ -126,48 +116,20 @@ export class NoticeStrip {
     return this.#notices.current(now)
   }
 
-  active(now = Date.now()): Notice[] {
-    return this.#notices.active(now)
-  }
-
-  otherError(now = Date.now()): Notice | undefined {
-    return this.#notices.otherError(now)
-  }
-
   /** Forgets every notice (another session is shown). */
   reset() {
     this.#notices.reset()
-    this.#arm()
-  }
-
-  /** Visibility is host-owned; held notifications start their TTL when the pane returns. */
-  visible(shown: boolean) {
-    if (shown === this.#visible) {
-      return
-    }
-
-    this.#visible = shown
-    if (shown) {
-      this.#notices.resume()
-    }
-
-    this.#arm()
-    if (shown) {
-      this.#host.changed()
-    }
   }
 
   /** Stops the expiry render. */
   dispose() {
     clearTimeout(this.#timer)
-    this.#timer = undefined
   }
 
   /** Re-renders when the next `ttl` notice expires, so the strip drops it on time. */
   #arm() {
     clearTimeout(this.#timer)
-    this.#timer = undefined
-    const at = this.#visible ? this.#notices.nextExpiry(Date.now()) : undefined
+    const at = this.#notices.nextExpiry()
 
     if (at !== undefined) {
       this.#timer = setTimeout(() => {

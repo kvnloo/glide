@@ -49,63 +49,97 @@
    },
    "c": [
     {
-     "k": "checklist",
+     "k": "col",
      "p": {
-      "mode": "full",
-      "phases": [
-       {
-        "id": "all",
-        "items": [
-         {
-          "id": "todo:0",
-          "status": "done",
-          "text": "item a (a)"
-         },
-         {
-          "id": "todo:1",
-          "status": "active",
-          "text": "item b (b)"
-         },
-         {
-          "id": "todo:2",
-          "status": "pending",
-          "text": "item c (c)"
-         },
-         {
-          "id": "todo:3",
-          "status": "done",
-          "text": "item c1 (c1) — under item c (c)"
-         },
-         {
-          "id": "todo:4",
-          "status": "active",
-          "text": "item c2 (c2) — under item c (c)"
-         },
-         {
-          "id": "todo:5",
-          "status": "pending",
-          "text": "item c2a (c2a) — under item c2 (c2)"
-         },
-         {
-          "id": "todo:6",
-          "status": "dropped",
-          "text": "item c3 (c3) — under item c (c)"
-         },
-         {
-          "id": "todo:7",
-          "status": "pending",
-          "text": "item d (d)"
-         },
-         {
-          "id": "todo:8",
-          "status": "dropped",
-          "text": "item e (e)"
-         }
-        ]
-       }
-      ],
+      "role": "hermes.todos.phases",
       "key": "list"
-     }
+     },
+     "c": [
+      {
+       "k": "checklist",
+       "p": {
+        "mode": "full",
+        "phases": [
+         {
+          "id": "loose:a",
+          "items": [
+           {
+            "id": "a",
+            "status": "done",
+            "text": "item a"
+           },
+           {
+            "id": "b",
+            "status": "active",
+            "text": "item b"
+           }
+          ]
+         }
+        ],
+        "key": "loose:a"
+       }
+      },
+      {
+       "k": "checklist",
+       "p": {
+        "mode": "full",
+        "phases": [
+         {
+          "collapsed": false,
+          "id": "parent:c",
+          "items": [
+           {
+            "id": "c1",
+            "status": "done",
+            "text": "item c1"
+           },
+           {
+            "id": "c2",
+            "status": "active",
+            "text": "item c2"
+           },
+           {
+            "id": "c2a",
+            "status": "pending",
+            "text": "item c2a"
+           },
+           {
+            "id": "c3",
+            "status": "dropped",
+            "text": "item c3"
+           }
+          ],
+          "title": "item c"
+         }
+        ],
+        "key": "parent:c"
+       }
+      },
+      {
+       "k": "checklist",
+       "p": {
+        "mode": "full",
+        "phases": [
+         {
+          "id": "loose:d",
+          "items": [
+           {
+            "id": "d",
+            "status": "pending",
+            "text": "item d"
+           },
+           {
+            "id": "e",
+            "status": "dropped",
+            "text": "item e"
+           }
+          ]
+         }
+        ],
+        "key": "loose:d"
+       }
+      }
+     ]
     }
    ]
   }

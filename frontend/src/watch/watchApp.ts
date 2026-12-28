@@ -13,7 +13,7 @@ import type { AnyGatewayEvent } from '@hermes/shared/gateway-types'
 import { agentNode } from '../agents/agentRow.js'
 import { isRunning } from '../agents/rows.js'
 import { SubagentTranscript } from '../agents/transcript.js'
-import { paletteFor } from '../chrome/palette.js'
+import { THEME_STYLESHEET, themeCss } from '../chrome/palette.js'
 import { errorText } from '../core/errors.js'
 import { subagentKey } from '../core/ids.js'
 import { Poller } from '../core/poller.js'
@@ -64,11 +64,6 @@ export class WatchApp {
   /** The dock's buttons: the composer steers the agent and Stop stops it; this pane has no pills, queue, chips or chips' sheets. */
   readonly #dock: DockActions = {
     onAgents: none,
-    onDictate: none,
-    onDictationCancel: none,
-    onDictationDone: none,
-    onBtwDismiss: none,
-    onBtwView: none,
     onEdit: ev => {
       this.composer.edit(ev)
       this.changed()
@@ -119,23 +114,9 @@ export class WatchApp {
   }
 
   async run(): Promise<number> {
-    this.#surface = new SurfaceHost(this.#tern, this.#spec.name, STYLES, {
-      changed: () => this.changed(),
-      recovered: () => this.#surface.guardHandlers(false),
-      report: message => {
-        process.stderr.write('hermes tern watch: ' + message + '\n')
-        this.transcript.notice(message, 'error')
-        this.changed()
-        // Only terminal protocol/frame failures end the watcher; a stalled ACK
-        // is diagnostic and must not create a timer-driven reopen or exit.
-        if (this.#surface.state === 'failed') {
-          this.#done.resolve(1)
-        }
-      }
-    })
-    this.#surface.guardHandlers(false)
+    this.#surface = new SurfaceHost(this.#tern, this.#spec.name, STYLES)
     const theme = this.#settings.load().theme ?? 'tern'
-    this.#surface.palette(paletteFor(theme, undefined))
+    this.#surface.stylesheet(THEME_STYLESHEET, themeCss(theme, undefined))
     this.#gw.on('event', (ev: AnyGatewayEvent) => {
       if (ev.type === 'gateway.ready') {
         this.#ready = true
@@ -146,7 +127,7 @@ export class WatchApp {
       const skin = ev.type === 'gateway.ready' ? ev.payload?.skin : ev.type === 'skin.changed' ? ev.payload : undefined
 
       if (skin) {
-        this.#surface.palette(paletteFor(theme, skin))
+        this.#surface.stylesheet(THEME_STYLESHEET, themeCss(theme, skin))
       }
     })
     this.#gw.drain()
@@ -164,7 +145,6 @@ export class WatchApp {
     void this.#readInput()
 
     const code = await this.#done.promise
-    this.#surface.dispose()
     this.#poller.dispose()
     await this.#tern.close()
     this.#gw.kill('exit')
@@ -271,33 +251,17 @@ export class WatchApp {
 
   async #readInput() {
     // A failure means the pane went away: it ends the loop quietly.
-    await runInput(this.#tern, {
-      after: () => this.changed(),
-      onError: error => this.#surface.failure(new Error('Tern input failed: ' + errorText(error))),
-      onEvent: event => this.#onEvent(event),
-      onKey: key => this.#onKey(key)
-    })
+    await runInput(this.#tern, { after: () => this.changed(), onEvent: event => this.#onEvent(event), onKey: key => this.#onKey(key) })
     this.#done.resolve(0)
   }
 
   #onEvent(ev: TspEvent) {
-    if (!this.#surface.event(ev)) {
-      return
-    }
     if (ev.ev === 'focus' && ev.id === INPUT_ID) {
       this.#surface.focus(INPUT_ID)
     }
   }
 
   #onKey(key: Key) {
-    if (this.#surface.state !== 'visible') {
-      return
-    }
-    // These Ctrl keys clear or close the watcher; modified variants are not that intent.
-    // Consume them here: Composer also treats Ctrl+Shift+D as delete-forward.
-    if (key.ctrl && (key.name === 'c' || key.name === 'd') && (key.alt || key.meta || key.shift)) {
-      return
-    }
     if (key.ctrl && key.name === 'c') {
       if (this.composer.text) {
         this.composer.set('')
@@ -382,22 +346,10 @@ export class WatchApp {
   }
 
   #render() {
-    if (this.#surface.closed) {
-      return
-    }
-    try {
-      this.#paint()
-      this.#surface.rendered()
-    } catch (error) {
-      this.#surface.failure(error)
-    }
-  }
-
-  #paint() {
     const now = Date.now()
     const a = this.#agent
     const running = isRunning(a)
-    const cx = { copy: () => undefined, hour12: this.#tern.caps.hour12, now, welcome: { version: '' } }
+    const cx = { copy: () => undefined, now, welcome: { version: '' } }
 
     this.#surface.render({
       dock: dockNodes(
@@ -410,9 +362,8 @@ export class WatchApp {
             ready: running
           },
           now,
-          btwNotices: [],
           pills: {},
-          queue: { canSteer: false, hint: '', rows: [] },
+          queue: { canSteer: false, rows: [] },
           route: { effort: '', model: a.model ?? '' },
           status: { branch: '' }
         },
@@ -424,7 +375,5 @@ export class WatchApp {
         ...this.transcript.entries.map(e => entryNode(e, `main.${e.id}`, cx))
       ]
     })
-    // Reapply the editor caret only after the current document has rebuilt it.
-    this.#surface.follow(INPUT_ID)
   }
 }

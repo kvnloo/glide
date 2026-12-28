@@ -27,12 +27,7 @@ export interface FetchDetail {
   urls: string[]
   /** The single `url` older calls give. */
   url: string | undefined
-  pages: FetchPage[]
-}
-
-/** A returned extraction entry may have both partial text and an error. */
-export interface FetchPage extends Source {
-  error: string | undefined
+  pages: Source[]
 }
 
 function source(r: Record<string, unknown>): Source {
@@ -47,7 +42,7 @@ export function webSearchDetail({ args, result }: Raw): WebSearchDetail {
 
 export function fetchDetail({ args, result }: Raw): FetchDetail {
   return {
-    pages: objects(result?.['results']).map(r => ({ ...source(r), error: typeof r['error'] === 'string' && /\S/.test(r['error']) ? r['error'] : undefined })),
+    pages: objects(result?.['results']).map(source),
     tool: 'web_extract',
     url: text(args['url']),
     urls: (list(args['urls']) ?? []).filter(u => typeof u === 'string')

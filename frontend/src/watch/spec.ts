@@ -6,8 +6,8 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
+import { readLaunchEnv } from '../config/env.js'
 import type { LiveSessionId } from '../core/ids.js'
-import { readHermesCommand } from '../hermes/connect.js'
 import type { Subagent } from '../model.js'
 import { readWatchSpecText } from '../wire/files.js'
 
@@ -43,10 +43,10 @@ let sidebar: string | undefined
  * This pane and `hermes <args>` as a split's command line, `vars` set first. Undefined when this
  * isn't a Tern pane Tern's CLI can reach (over ssh, say) or the launcher named no command for Hermes.
  */
-export function hermesSplit(env: NodeJS.ProcessEnv, vars: readonly string[], args: readonly string[]) {
+function hermesSplit(env: NodeJS.ProcessEnv, vars: readonly string[], args: readonly string[]) {
   const pane = env['TERN_PANE']
-  // The launcher's command for this Hermes: its interpreter, and the checkout on PYTHONPATH.
-  const hermes = readHermesCommand(env['HERMES_TERN_HERMES'])
+  // The launcher's command for this Hermes (Hermes' own `hermes_command()`).
+  const hermes = readLaunchEnv(env).hermes
 
   if (!pane || !hermes) {
     return undefined
@@ -54,10 +54,9 @@ export function hermesSplit(env: NodeJS.ProcessEnv, vars: readonly string[], arg
 
   const command = [
     'env',
-    ...Object.entries(hermes.env).map(([k, v]) => `${k}=${v}`),
     ...(env['HERMES_HOME'] ? [`HERMES_HOME=${env['HERMES_HOME']}`] : []),
     ...vars,
-    ...hermes.argv,
+    ...hermes,
     ...args
   ]
 

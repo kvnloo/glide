@@ -1,14 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { sessionHost, type SessionHostCx } from '../commands/host.js'
 import { compressReport, SESSION_COMMANDS, type SessionHost } from '../commands/session.js'
-import { liveSessionId, storedSessionId } from '../core/ids.js'
-import { mutateSession } from '../hermes/mutate.js'
+import { liveSessionId } from '../core/ids.js'
+import { mutateSession, rememberFence } from '../hermes/mutate.js'
 import { lastTurnRewind, retryText, retryTurnRewind } from '../hermes/rewind.js'
 
-import type { Busy } from '../turn/activity.js'
-
-import { FakeGateway, must, stub } from './fakes.js'
+import { must, stub } from './fakes.js'
 
 const MESSAGES = [
   { content: 'first', role: 'user', row_id: 1 },
@@ -35,7 +32,6 @@ function host(over: Partial<SessionHost> = {}, replies: Record<string, unknown> 
 
   const h = {
     busy: false,
-    draft: vi.fn(),
     enqueue: vi.fn(),
     gw: stub<SessionHost['gw']>({ request }),
     notice: vi.fn(),
@@ -88,6 +84,58 @@ describe('session.mutate', () => {
     expect(await mutateSession(stub({ request }), 'sid-1', 'rewind', seen)).toBeNull()
     expect(seen).toHaveBeenCalledWith(expect.objectContaining({ revision: 3 }))
   })
+
+  it('reuses a cached fence without a second session.resume, and retries once on revision_conflict', async () => {
+    let resumes = 0
+    let mutates = 0
+    const request = vi.fn(async (method: string) => {
+      if (method === 'session.resume') {
+        resumes += 1
+
+        return { execution_generation: 7, revision: resumes === 1 ? 3 : 5 }
+      }
+
+      mutates += 1
+
+      if (mutates === 2) {
+        throw new Error('revision_conflict')
+      }
+
+      return { execution_generation: 7, revision: mutates === 1 ? 4 : 6, status: 'applied' }
+    })
+    const gw = stub<SessionHost['gw']>({ request })
+
+    await mutateSession(gw, 'sid-1', 'model', { model: 'm1' })
+    expect(resumes).toBe(1)
+
+    // Second mutation uses cached revision 4 -> hits revision_conflict -> refreshes once via session.resume -> retries with 5.
+    await mutateSession(gw, 'sid-1', 'model', { model: 'm2' })
+    expect(resumes).toBe(2)
+    expect(mutates).toBe(3)
+
+    // Third mutation reuses revision 6 returned by the second mutation with no extra session.resume.
+    await mutateSession(gw, 'sid-1', 'model', { model: 'm3' })
+    expect(resumes).toBe(2)
+    expect(mutates).toBe(4)
+  })
+
+  it('ignores delayed non-authoritative session.info fences that would regress revision or generation', async () => {
+    const request = vi.fn(async (method: string) => {
+      if (method === 'session.resume') {
+        return { execution_generation: 2, revision: 5 }
+      }
+
+      return { execution_generation: 2, revision: 6, status: 'applied' }
+    })
+    const gw = stub<SessionHost['gw']>({ request })
+
+    rememberFence(gw, 'sid-1', 5, 2)
+    // Delayed session.info from an earlier revision/generation must not regress the cached fence.
+    rememberFence(gw, 'sid-1', 3, 1)
+
+    await mutateSession(gw, 'sid-1', 'model', { model: 'm1' })
+    expect(mutation(request)).toMatchObject({ expected_generation: 2, expected_revision: 5 })
+  })
 })
 
 describe('session commands', () => {
@@ -123,21 +171,6 @@ describe('session commands', () => {
 
     expect(h.reload).toHaveBeenCalled()
     expect(h.send).toHaveBeenCalledWith('fix the bug')
-  })
-
-  it('keeps rewind, compress and branch session-scoped without an active session', async () => {
-    const { h, request } = host({ sid: null })
-
-    for (const name of ['undo', 'retry', 'compact', 'branch']) {
-      await run(name, h)
-    }
-
-    expect(request).not.toHaveBeenCalled()
-    expect(h.notice).toHaveBeenCalledWith('Nothing to undo.')
-    expect(h.notice).toHaveBeenCalledWith('Nothing to retry.')
-    expect(h.notice).toHaveBeenCalledWith('No active session.', 'warning')
-    expect(h.open).not.toHaveBeenCalled()
-    expect(h.send).not.toHaveBeenCalled()
   })
 
   it('/compress sends the raw argument as focus, runs the compaction rule, and reloads', async () => {
@@ -195,7 +228,7 @@ describe('session commands', () => {
   it('/branch opens the branched session and names it', async () => {
     const { h, request } = host({}, { 'session.info': { title: 'Bug hunt #2' }, 'session.mutate': { branched_session_id: 'child' } })
 
-    await run('branch', h, 'try B')
+    await run('fork', h, 'try B')
 
     expect(mutation(request)).toMatchObject({ operation: 'branch', payload: { title: 'try B' } })
     expect(h.open).toHaveBeenCalledWith('child')
@@ -229,6 +262,18 @@ describe('session commands', () => {
     expect(h.panel).toHaveBeenCalledWith('Reload Skills', 'Added: x')
   })
 
+  it('/reload and /reload-skills send nothing without a session: the gateway reloads only for one', async () => {
+    const { h, request } = host({ sid: null })
+
+    await run('reload', h)
+    await run('reload_skills', h)
+
+    expect(request).not.toHaveBeenCalled()
+    expect(h.notice).toHaveBeenCalledTimes(2)
+    expect(h.notice).toHaveBeenCalledWith('No active session.', 'warning')
+    expect(h.panel).not.toHaveBeenCalled()
+  })
+
   it('/reload-mcp calls reload.mcp, confirmed, and names the servers that did not connect', async () => {
     const { h, request } = host(
       {},
@@ -240,16 +285,6 @@ describe('session commands', () => {
     expect(request).toHaveBeenCalledWith('reload.mcp', { confirm: true, session_id: 'sid-1' })
     expect(h.panel).toHaveBeenCalledWith('Reload MCP', 'MCP servers reconciled (added: argus)')
     expect(h.notice).toHaveBeenCalledWith('Did not connect: linear.', 'warning')
-  })
-
-  it('/reload-mcp reports an unsupported gateway operation without falling back to slash.exec', async () => {
-    const { h, request } = host({}, { 'reload.mcp': new Error('Method not found: reload.mcp') })
-
-    await run('reload-mcp', h)
-
-    expect(request).toHaveBeenCalledExactlyOnceWith('reload.mcp', { confirm: true, session_id: 'sid-1' })
-    expect(h.panel).not.toHaveBeenCalled()
-    expect(h.notice).toHaveBeenCalledWith('/reload-mcp failed: Method not found: reload.mcp', 'error')
   })
 
   it('/rollback lists, diffs and restores checkpoints', async () => {
@@ -275,63 +310,4 @@ describe('session commands', () => {
     expect(h.notice).toHaveBeenCalledWith('Rollback restored src/a.ts: restored to abcdef1')
   })
 
-})
-
-describe('sessionHost', () => {
-  it('reads busy and queued live, the sid it was made for, and the session live', async () => {
-    const gw = new FakeGateway()
-    let busy: Busy | null = { label: 'Working…', since: {}, startedAt: 0 }
-    let queued = 2
-    let ref = { live: liveSessionId('s1'), stored: storedSessionId('stored-1') }
-    const resumed: string[] = []
-
-    const cx: SessionHostCx = {
-      activity: {
-        get busy() {
-          return busy
-        }
-      },
-      changed: () => {}, draft: () => {},
-      gw: gw.client,
-      life: {
-        reload: async () => undefined,
-        resume: async id => {
-          resumed.push(id)
-          ref = { live: liveSessionId('s2'), stored: id }
-        }
-      },
-      queue: { count: () => queued },
-      router: { behind: () => {}, send: () => {} },
-      setCompacting: () => {},
-      state: {
-        get ref() {
-          return ref
-        },
-        ticket: () => ({ isCurrent: () => true, signal: new AbortController().signal, sid: ref.live }),
-        usage: null
-      },
-      submit: () => {},
-      transcript: {
-        compactions: { compacted: () => {}, compacting: () => ({ startedAt: 0, state: { status: 'running' } }), uncompact: () => {} },
-        notice: () => {},
-        panel: () => {},
-        steer: () => {}
-      }
-    }
-
-    const host = sessionHost(cx)
-
-    expect(host.busy).toBe(true)
-    expect(host.queued).toBe(2)
-
-    // A command that awaited reads them as they are now.
-    busy = null
-    queued = 0
-    expect(host.busy).toBe(false)
-    expect(host.queued).toBe(0)
-    expect(host.sid).toBe('s1')
-    await expect(host.open(storedSessionId('stored-2'))).resolves.toBe(true)
-    expect(resumed).toEqual(['stored-2'])
-    expect(sessionHost(cx).busy).toBe(false)
-  })
 })

@@ -9,19 +9,15 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { drawFrame, type FrameCx } from '../app/frame.js'
 import type { Pill } from '../chrome/hud.js'
-import { NoticeStrip } from '../chrome/notices.js'
 import { liveSessionId } from '../core/ids.js'
 import { Attachments } from '../draft/attachments.js'
-import { busyHint } from '../turn/busyInput.js'
-import { type Overlay, OverlayStack } from '../overlays/overlay.js'
+import type { Overlay } from '../overlays/overlay.js'
 import { INPUT_ID } from '../surface/host.js'
-import { TableCharts } from '../transcript/tableCharts.js'
 import { dockNodes } from '../view/dock.js'
 import { dockModel, shownPills } from '../view/dockModel.js'
 
 import { dockActions, dockContext, dockSources } from './dockFakes.js'
-import { face, FakeGateway, stub } from './fakes.js'
-import { TRANSCRIPT_SHEET } from '../../../glide/frontend/templates.js'
+import { FakeGateway } from './fakes.js'
 
 const NOW = 1_000_000
 const busy = { label: 'Working…', since: {}, startedAt: NOW - 5000 }
@@ -35,39 +31,8 @@ function walk(nodes: readonly JSX.Element[]): Node[] {
 /** The nodes with role `role`. */
 const byRole = (nodes: readonly JSX.Element[], role: string) => walk(nodes).filter(n => n.props['role'] === role)
 
-/** The buttons that press a control of role `role`. */
-const buttons = (nodes: readonly JSX.Element[], role: string) => walk(nodes).filter(n => n.handlers?.onClick && face(n).props['role'] === role)
-
 /** Clicks `n` as Tern would. */
 const click = (n: Node | undefined) => n?.handlers?.onClick?.({ act: 'click', ev: 'action', id: 'x', raw: {}, sf: 'hermes' })
-
-describe('gateway notice discovery', () => {
-  it('draws an active error and latest notice, with a compact clickable count for inspection', () => {
-    const notices = new NoticeStrip({ changed: () => undefined })
-    notices.show({ key: 'error', kind: 'sticky', level: 'error', text: 'Credit access paused' })
-    notices.show({ key: 'later', kind: 'sticky', level: 'info', text: 'Later update' })
-    const inspect = vi.fn()
-    const model = dockModel(dockSources({ notices }), Date.now())
-    expect(model.status.otherError?.text).toBe('Credit access paused')
-    expect(model.status.notice?.text).toBe('Later update')
-    expect(model.status.noticeCount).toBe(2)
-    const nodes = walk(dockNodes(model, dockActions({ onNotices: inspect })))
-    expect(nodes.find(node => node.props['title'] === 'Credit access paused')).toBeDefined()
-    expect(nodes.find(node => node.props['title'] === 'Later update')).toBeDefined()
-    click(nodes.find(node => node.props['title'] === 'Inspect retained notices (/notices)'))
-    expect(inspect).toHaveBeenCalledTimes(1)
-    const errorPriority = nodes.find(node => node.props['title'] === 'Credit access paused')?.props['priority']
-    const countPriority = nodes.find(node => node.props['title'] === 'Inspect retained notices (/notices)')?.props['priority']
-    expect(errorPriority).toBe(9)
-    expect(countPriority).toBe(7)
-
-    // The newest notice may itself be the error; its priority must remain higher than the count too.
-    notices.show({ key: 'new-error', kind: 'sticky', level: 'error', text: 'Newest error' })
-    const withLatestError = walk(dockNodes(dockModel(dockSources({ notices }), Date.now()), dockActions({ onNotices: inspect })))
-    expect(withLatestError.find(node => node.props['title'] === 'Newest error')?.props['priority']).toBe(9)
-    notices.dispose()
-  })
-})
 
 describe('dockModel: what holds the session', () => {
   it('is idle with no turn and no compaction', () => {
@@ -105,6 +70,29 @@ describe('dockModel: what holds the session', () => {
 describe('dockModel: the queue', () => {
   const rows = () => [{ kind: 'local', steer: true, text: 'a' }, { kind: 'local', steer: true, text: 'b' }] as const
 
+  it('pins the head and pages the tail without renumbering Edit or Steer', () => {
+    let start = 0
+    const on = dockActions({ onQueuePage: index => { start = index } })
+    const queue = Array.from({ length: 9 }, (_, i) => ({ kind: 'local' as const, steer: true, text: String(i) }))
+    const draw = (role: string) => byRole(dockNodes(dockContext({ queue: { canSteer: true, rows: queue, start } }), on), role)
+
+    expect(draw('omp.queue.item')).toHaveLength(1)
+    click(draw('hermes.queue.toggle')[0])
+    expect(draw('omp.queue.item')).toHaveLength(4)
+    click(draw('hermes.queue.next')[0])
+    click(draw('omp.queue.edit')[1])
+    click(draw('omp.queue.steer')[3])
+    expect(on.onQueueEdit).toHaveBeenCalledWith(4)
+    expect(on.onQueueSteer).toHaveBeenCalledWith(6)
+    click(draw('hermes.queue.next')[0])
+    expect(draw('omp.queue.item')).toHaveLength(3)
+    expect(draw('hermes.queue.next')).toHaveLength(0)
+    click(draw('hermes.queue.prev')[0])
+    expect(start).toBe(4)
+    click(draw('hermes.queue.toggle')[0])
+    expect(draw('omp.queue.item')).toHaveLength(1)
+  })
+
   it('can steer only while a turn runs', () => {
     expect(dockModel(dockSources({ queue: { rows: () => [...rows()] } }), NOW).queue.canSteer).toBe(false)
     expect(dockModel(dockSources({ activity: { busy, compacting: undefined }, queue: { rows: () => [...rows()] } }), NOW).queue.canSteer).toBe(true)
@@ -112,22 +100,14 @@ describe('dockModel: the queue', () => {
     expect(dockModel(dockSources({ activity: { busy: null, compacting } }), NOW).queue.canSteer).toBe(false)
   })
 
-  it('uses the configured busy input mode for the visible key hint', () => {
-    const idle = dockSources()
-    const src = dockSources({ session: { ...idle.session, busyMode: 'steer' } })
-
-    expect(dockModel(src, NOW).queue.hint).toBe(busyHint('steer'))
-    expect(dockModel(idle, NOW).queue.hint).toBe(busyHint('queue'))
-  })
-
   it('draws Steer only when it can, and the constant actions take the row\'s index', () => {
     const on = dockActions()
-    const idle = dockNodes(dockContext({ queue: { canSteer: false, hint: busyHint('queue'), rows: [...rows()] } }), on)
-    const running = dockNodes(dockContext({ queue: { canSteer: true, hint: busyHint('queue'), rows: [...rows()] } }), on)
+    const idle = dockNodes(dockContext({ queue: { canSteer: false, rows: [...rows()] } }), on)
+    const running = dockNodes(dockContext({ queue: { canSteer: true, rows: [...rows()] } }), on)
 
     expect(byRole(idle, 'omp.queue.steer')).toEqual([])
-    click(buttons(running, 'omp.queue.steer')[1])
-    click(buttons(running, 'omp.queue.edit')[0])
+    click(byRole(running, 'omp.queue.steer')[1])
+    click(byRole(running, 'omp.queue.edit')[0])
     expect(on.onQueueSteer).toHaveBeenCalledWith(1)
     expect(on.onQueueEdit).toHaveBeenCalledWith(0)
   })
@@ -135,35 +115,20 @@ describe('dockModel: the queue', () => {
 
 describe('dockModel: the composer and pills', () => {
   it('is ready once a session is open; a modal sheet hides the ghost and the pill focus', () => {
-    const src = dockSources({ completion: { ghost: 'lp' }, hud: { focused: 'agents', todosOpen: false } })
+    const src = dockSources({ completion: { ghost: 'lp' }, hud: { focused: 'agents', queueStart: 0, todosOpen: false } })
 
     expect(dockModel(src, NOW).composer).toMatchObject({ ghost: 'lp', ready: false })
     expect(dockModel(src, NOW).pills.focused).toBe('agents')
-    expect(dockModel({ ...src, session: { busyMode: 'queue', info: null, ref: { live: liveSessionId('s1') }, usage: null } }, NOW).composer.ready).toBe(true)
+    expect(dockModel({ ...src, session: { info: null, ref: { live: liveSessionId('s1') }, usage: null } }, NOW).composer.ready).toBe(true)
 
     const modal = dockModel({ ...src, overlays: [{ modal: true }] }, NOW)
     expect(modal.composer.ghost).toBe('')
     expect(modal.pills.focused).toBeUndefined()
   })
 
-  it('advertises native readiness only when modal, Vim, voice and upload do not block it', () => {
-    const src = dockSources({ session: { busyMode: 'queue', info: null, ref: { live: liveSessionId('s1') }, usage: null } })
-    expect(dockModel(src, NOW).composer.ready).toBe(true)
-    expect(dockModel({ ...src, overlays: [{ modal: true }] }, NOW).composer.ready).toBe(false)
-    expect(dockModel({ ...src, overlays: [{ modal: false }] }, NOW).composer.ready).toBe(true)
-    expect(dockModel({ ...src, liveVoice: { blocked: true } }, NOW).composer.ready).toBe(false)
-    expect(dockModel({ ...src, attachments: { ...src.attachments, uploading: true } }, NOW).composer.ready).toBe(false)
-    expect(dockModel({ ...src, activity: { busy, compacting: undefined } }, NOW).composer.ready).toBe(true)
-    src.composer.vim.setEnabled(true)
-    expect(dockModel(src, NOW).composer.ready).toBe(false)
-    src.composer.vim.setEnabled(false)
-    expect(dockModel(src, NOW).composer.ready).toBe(true)
-  })
-
   it('reads the context window and the rates from usage, and the route from info', () => {
     const src = dockSources({
       session: {
-        busyMode: 'queue',
         info: { model: 'gpt', reasoning_effort: 'high', reasoning_effort_wire: '' },
         ref: { live: null },
         usage: { avg_tps: 0, cache_hit_pct: 40, context_max: 1000, context_used: 250, total: 1200 }
@@ -178,7 +143,7 @@ describe('dockModel: the composer and pills', () => {
 })
 
 describe('dockModel: removing an attached image', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'glide-dock-'))
+  const dir = mkdtempSync(join(tmpdir(), 'hermes-tern-dock-'))
   const shot = join(dir, 'shot.png')
   writeFileSync(shot, Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
 
@@ -190,7 +155,6 @@ describe('dockModel: removing an attached image', () => {
     gw.handlers.set('image.attach_bytes', () => (++uploads < 3 ? { path: `/uploads/${uploads}.png` } : new Promise(resolve => (land = resolve))))
 
     const changed = vi.fn()
-    const owner = { live: liveSessionId('s1'), stored: null }
     const a = new Attachments({
       attachToHead: () => false,
       blob: () => undefined,
@@ -199,7 +163,7 @@ describe('dockModel: removing an attached image', () => {
       gw: gw.client,
       launchCwd: dir,
       note: () => undefined,
-      owner: () => owner
+      sid: () => 's1'
     }, { clipboard: async () => undefined })
     await a.fromPath(shot)
     await a.fromPath(shot)
@@ -243,21 +207,10 @@ describe('dockModel: removing an attached image', () => {
 function frame(over: Partial<FrameCx> = {}) {
   const log: string[] = []
   let focused: Pill | undefined = 'todos'
-  const stack = new OverlayStack({ changed: () => undefined, closed: () => undefined, opened: () => undefined })
-
-  for (const overlay of over.overlays ?? []) {
-    stack.open(overlay)
-  }
-
   const cx: FrameCx = {
     ...dockSources(),
-    liveVoice: { blocked: false, node: () => null },
     actions: dockActions(),
     aside: () => false,
-    hostLocal: false,
-    nativeMedia: false,
-    browser: stub<FrameCx['browser']>({}),
-    charts: new TableCharts({ policy: async () => 'off', plan: async () => 'bar' }, () => undefined),
     completion: { ghost: '', nodes: () => [], update: () => void log.push('completion.update') },
     copies: { copied: undefined, copy: () => undefined },
     overlays: [],
@@ -269,16 +222,14 @@ function frame(over: Partial<FrameCx> = {}) {
         log.push('hud.prune')
         focused = focused && shown.includes(focused) ? focused : undefined
       },
+      queueStart: 0,
       todosOpen: false
     },
-    prAside: { node: () => null, open: false },
     sidebar: { node: () => null },
-    factory: { node: () => null, open: false },
     surface: { closed: false, follow: id => void log.push(`follow ${id}`), render: () => void log.push('render') },
-    transcript: { changedEntries: new Set(), currentTodos: () => undefined, entries: [], lifetime: 0, live: undefined },
+    transcript: { currentTodos: () => undefined, entries: [] },
     welcome: { version: '' },
-    ...over,
-    stack: over.stack ?? stack
+    ...over
   }
 
   return { cx, log }
@@ -295,7 +246,7 @@ describe('drawFrame', () => {
   })
 
   it('leaves the caret off the composer while a pill still holds the keys', () => {
-    const { cx, log } = frame({ transcript: { changedEntries: new Set(), currentTodos: () => [{ content: 'Fix it', id: 't1', status: 'pending' }], entries: [], lifetime: 0, live: undefined } })
+    const { cx, log } = frame({ transcript: { currentTodos: () => [{ content: 'Fix it', id: 't1', status: 'pending' }], entries: [] } })
 
     expect(shownPills(cx, NOW)).toEqual(['todos'])
     drawFrame(cx, NOW)
@@ -303,34 +254,11 @@ describe('drawFrame', () => {
   })
 
   it('leaves the completion alone under a modal sheet, and gives the caret to the sheet\'s field', () => {
-    const sheet: Overlay = { focus: id => `${id}.field`, key: 'ask', modal: true, node: id => new Node('col', { key: id }), onKey: () => true }
+    const sheet: Pick<Overlay, 'focus' | 'key' | 'modal' | 'node'> = { focus: id => `${id}.field`, key: 'ask', modal: true, node: () => new Node('col', { key: 'ask' }) }
     const { cx, log } = frame({ overlays: [sheet] })
 
     drawFrame(cx, NOW)
-    expect(log).toEqual(['hud.prune', 'render', `follow ${cx.stack.rootOf(sheet)}.field`])
-  })
-
-  it('draws the clean view alone: no transcript, no dock, no caret', () => {
-    const views: unknown[] = []
-    const clean = new Node('col', { key: 'clean' })
-    const { cx, log } = frame({ clean: () => clean })
-
-    drawFrame({ ...cx, surface: { ...cx.surface, render: view => void views.push(view) } }, NOW)
-    expect(views).toEqual([{ dock: [], layer: [clean], main: [] }])
-    expect(log.at(-1)).toBe('follow null')
-  })
-
-  it("keeps the template's transcript sheet on the surface, and takes it off for the standard transcript", () => {
-    const sheets: [string, string | null][] = []
-    let css: string | null = '.sf-card{color:red}'
-    const { cx } = frame({ templates: { css: () => css } })
-    const surface = { ...cx.surface, raw: stub<NonNullable<FrameCx['surface']['raw']>>({ stylesheet: (name: string, text: string | null) => void sheets.push([name, text]) }) }
-
-    drawFrame({ ...cx, surface }, NOW)
-    drawFrame({ ...cx, surface }, NOW)
-    css = null
-    drawFrame({ ...cx, surface }, NOW)
-    expect(sheets.filter(([name]) => name === TRANSCRIPT_SHEET)).toEqual([[TRANSCRIPT_SHEET, '.sf-card{color:red}'], [TRANSCRIPT_SHEET, null]])
+    expect(log).toEqual(['hud.prune', 'render', 'follow layer.ask.field'])
   })
 
   it('draws nothing once the surface closed', () => {
@@ -340,4 +268,3 @@ describe('drawFrame', () => {
     expect(log).toEqual([])
   })
 })
-

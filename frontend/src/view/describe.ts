@@ -7,11 +7,6 @@ import { clip } from '../core/text.js'
 /** How long a title may get before it is cut. */
 const MAX = 72
 
-// Title parsing must stay bounded even for deeply nested SSH or untrusted tool arguments.
-const MAX_TITLE_INPUT = 4_096
-const MAX_TITLE_WORK = 16_384
-const MAX_SSH_DEPTH = 8
-
 /** Words of a shell segment: quotes removed, backslash escapes kept as written. */
 function words(segment: string): string[] {
   const out: string[] = []
@@ -84,15 +79,7 @@ const COMMANDS: Record<string, Describer> = {
   curl: a => {
     const url = a.find(x => /^https?:\/\//.test(x))
 
-    if (url) {
-      try {
-        return `Fetch ${new URL(url).host}`
-      } catch {
-        // Commands may contain incomplete URLs. Do not put raw URL credentials in the title.
-      }
-    }
-
-    return 'Fetch a URL'
+    return url ? `Fetch ${new URL(url).host}` : 'Fetch a URL'
   },
   docker: a => `Docker ${operand(a) ?? ''}`.trim(),
   echo: () => 'Print text',
@@ -112,7 +99,7 @@ const COMMANDS: Record<string, Describer> = {
   git: a => {
     const sub = operand(a, new Set(['-C', '-c']))
 
-    return sub ? (Object.hasOwn(GIT, sub) ? GIT[sub] : `Git ${sub}`) : 'Git'
+    return sub ? (GIT[sub] ?? `Git ${sub}`) : 'Git'
   },
   grep: a => searchTitle(a),
   head: a => {
@@ -315,15 +302,6 @@ const FILTERS = new Set(['head', 'tail', 'grep', 'sort', 'uniq', 'wc', 'cut', 't
  * chains by their first real step.
  */
 export function describeCommand(command: string): string {
-  return describe(command, { remaining: MAX_TITLE_WORK }, 0) ?? 'Run a command'
-}
-
-/** The shared budget covers every recursive parse, not the command or result itself. */
-function describe(command: string, budget: { remaining: number }, depth: number): string | undefined {
-  if (command.length > MAX_TITLE_INPUT || command.length > budget.remaining || depth > MAX_SSH_DEPTH) {
-    return undefined
-  }
-  budget.remaining -= command.length
   const text = command.trim()
 
   if (!text) {
@@ -347,18 +325,15 @@ function describe(command: string, budget: { remaining: number }, depth: number)
   if (remote) {
     const host = operand(remote.args, new Set(['-p', '-i', '-o', '-l', '-J', '-F']))?.replace(/^[^@]+@/, '')
     const after = remote.args.slice(remote.args.findIndex(a => a.replace(/^[^@]+@/, '') === host) + 1).join(' ')
-    const inner = after ? describe(after, budget, depth + 1) : 'Open a shell'
+    const inner = after ? describeCommand(after) : 'Open a shell'
 
-    // Do not reflect any part of an over-budget command, including outer hosts.
-    if (inner === undefined) return undefined
     title = host ? `${inner} on ${host}` : inner
   } else {
     // A pipeline is named by its producer; `grep` & co. only shape what it printed.
     const main = real.find(s => !FILTERS.has(s.cmd)) ?? real[0]
-    const describe = main && Object.hasOwn(COMMANDS, main.cmd) ? COMMANDS[main.cmd] : undefined
-    const ps = main && !describe && /^\$|^[A-Z][a-z]+-[A-Z]/.test(main.raw) ? powershellScript(line) : undefined
+    const ps = main && !COMMANDS[main.cmd] && /^\$|^[A-Z][a-z]+-[A-Z]/.test(main.raw) ? powershellScript(line) : undefined
 
-    title = ps ? ps : main ? (describe?.(main.args) ?? `Run ${main.cmd}`) : steps[0] ? `Run ${steps[0].cmd}` : undefined
+    title = ps ? ps : main ? (COMMANDS[main.cmd]?.(main.args) ?? `Run ${main.cmd}`) : steps[0] ? `Run ${steps[0].cmd}` : undefined
   }
 
   title ??= 'Run a command'

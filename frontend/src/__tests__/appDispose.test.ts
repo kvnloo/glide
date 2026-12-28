@@ -11,9 +11,9 @@ import { readLaunchEnv } from '../config/env.js'
 import type { Overlay } from '../overlays/overlay.js'
 import type { Settings, SettingsSource } from '../settings.js'
 
-import { face, FakeGateway, fakeTern } from './fakes.js'
+import { FakeGateway, fakeTern } from './fakes.js'
 
-const home = mkdtempSync(join(tmpdir(), 'glide-dispose-'))
+const home = mkdtempSync(join(tmpdir(), 'hermes-tern-dispose-'))
 process.env['HERMES_HOME'] = home
 
 vi.mock('../clipboard.js', () => ({ copyToClipboard: () => undefined }))
@@ -92,13 +92,13 @@ describe('overlay onClose', () => {
 })
 
 describe('settings', () => {
-  it('reads settings at boot and for each session\'s thoughts and chart policy', async () => {
+  it('reads the settings once at boot, and again for each session\'s thoughts', async () => {
     const settings = memorySettings({ theme: 'nous', thoughts: false })
     const { app, gw } = await started(settings)
 
     expect(app.theme).toBe('nous')
-    // Boot, then the first session's thoughts and chart policy; off, so no config.set.
-    expect(settings.loads).toBe(3)
+    // Boot, then the first session's thoughts flag; off, so no config.set.
+    expect(settings.loads).toBe(2)
     expect(gw.sent('config.set')).toEqual([])
 
     app.setTheme('tern')
@@ -137,7 +137,7 @@ describe('App.dispose', () => {
     gw.event({ payload: { kind: 'compacted', text: 'Compacted ~182,000 → ~31,000 tokens' }, session_id: 's1', type: 'status.update' })
     gw.event({ payload: { text: 'Done.' }, session_id: 's1', type: 'message.complete' })
     // A connect card the plugin's watcher still writes.
-    const cards = join(home, 'plugin-data', 'glide', 'connections')
+    const cards = join(home, 'plugin-data', 'hermes-tern', 'connections')
     mkdirSync(cards, { recursive: true })
     writeFileSync(
       join(cards, 'call_c.op1.json'),
@@ -160,7 +160,7 @@ describe('App.dispose', () => {
     })
     await flush()
     // The answer's Copy button, until it reads Copy again.
-    const copy = mainNodes(tern.frame).find(n => face(n).props['name'] === 'copy' && n.handlers?.onClick)
+    const copy = mainNodes(tern.frame).find(n => n.props['name'] === 'copy' && n.handlers?.onClick)
     expect(copy).toBeDefined()
     void copy?.handlers?.onClick?.({ act: 'click', ev: 'action', id: 'copy', raw: {}, sf: 'hermes' })
 
@@ -177,12 +177,12 @@ describe('quitting', () => {
     const { app, done, gw, tern } = await started()
     const dispose = vi.spyOn(app, 'dispose')
     const close = vi.spyOn(tern.session, 'close')
-    expect(gw.sent('plugin.glide.viewer.set')).toMatchObject([{ pid: process.pid, session_id: 's1' }])
+    expect(gw.sent('plugin.hermes-tern.viewer.set')).toMatchObject([{ pid: process.pid, session_id: 's1' }])
 
     app.quit(3)
 
     await expect(done).resolves.toBe(3)
-    expect(gw.sent('plugin.glide.viewer.clear')).toEqual([{ pid: process.pid, session_id: 's1' }])
+    expect(gw.sent('plugin.hermes-tern.viewer.clear')).toEqual([{ pid: process.pid, session_id: 's1' }])
     expect(gw.sent('session.detach')).toEqual([{ end_reason: 'tui_shutdown', session_id: 's1', subscription_id: 'sub1' }])
     expect(dispose).toHaveBeenCalledTimes(1)
     expect(close).toHaveBeenCalledTimes(1)
@@ -191,7 +191,7 @@ describe('quitting', () => {
 
   it('quits even when the plugin never answers viewer.clear', async () => {
     const { app, done, gw } = await started()
-    gw.handlers.set('plugin.glide.viewer.clear', () => new Promise(() => undefined))
+    gw.handlers.set('plugin.hermes-tern.viewer.clear', () => new Promise(() => undefined))
 
     app.quit()
 

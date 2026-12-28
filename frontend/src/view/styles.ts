@@ -4,57 +4,15 @@
 
 import { css } from '@stencil-hq/tern'
 
-import { minifyCss } from '../../../glide/frontend/css.js'
-import { CRITICAL_EASE, NORMAL_MOTION_MS } from '../../../glide/frontend/motion.js'
-import { MONO, RADIUS, TRACK, TYPE } from '../../../glide/frontend/tokens.js'
-import { AGENT_TREE_CSS } from '../agents/treeView.js'
-
-export const STYLES = minifyCss(css`
-  ${AGENT_TREE_CSS}
-  /* Tern draws omp's hairline on the glass's top edge (top -12px, its track 11.5px down). The
-     native button sits where omp's meter sits, so the working row above the glass never covers
-     it, and reaches 8px into the glass for a 20px focus/pointer target. */
-  [data-role='omp.composer.context.action'] {
-    display: block;
-    position: absolute;
-    left: 18px;
-    right: 18px;
-    top: -12px;
-    width: auto;
-    height: 20px;
-    padding: 0;
-    border: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    background: transparent !important;
-    color: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  [data-role='omp.composer.context.action'] > .sf-meter {
-    position: relative !important;
-    left: 0 !important;
-    right: auto !important;
-    top: 0 !important;
-    bottom: auto !important;
-    width: 100% !important;
-    margin: 0;
-  }
-
-  [data-role='omp.composer.context.action']:focus-visible {
-    outline: 2px solid var(--t3);
-    outline-offset: 2px;
-  }
-
-  /* The work log, as t3code draws it: quiet 13px rows in the UI face (omp's body size), a 24px line each. */
+export const STYLES = css`
+  /* The work log, as t3code draws it: quiet 14px rows in the UI face, a 24px line each. */
   [data-role='hermes.turn.working'],
   [data-role='hermes.turn.fold'] > .sf-section-head,
   [data-role='hermes.work.group'] > .sf-section-head,
   [data-role='hermes.work.row'] > .sf-section-head,
   .sf-col[data-role='hermes.work.row'],
   .sf-row[data-role='hermes.work.row'] {
-    font: 400 13px/24px var(--sans) !important;
+    font: 400 14px/24px var(--sans) !important;
     min-height: 24px;
   }
 
@@ -86,7 +44,7 @@ export const STYLES = minifyCss(css`
 
   :is([data-role='hermes.turn.fold'], [data-role='hermes.work.group'], [data-role='hermes.work.row']) > .sf-section-body {
     font-family: var(--sans) !important;
-    font-size: 13px !important;
+    font-size: 14px !important;
   }
 
   [data-role='hermes.turn.fold'] > .sf-section-body > .sf-md {
@@ -143,10 +101,6 @@ export const STYLES = minifyCss(css`
 
   /* The session sidebar is a prefs sheet for its dock, not for settings: no search, no one-page
      strip, no page heading over the folder line. */
-  .sf-prefs[data-id='layer.factory'] .pf-search,
-  .sf-prefs[data-id='layer.factory'] .pf-groups,
-  .sf-prefs[data-id='layer.factory'] .pf-eyebrow,
-  .sf-prefs[data-id='layer.factory'] .pf-title,
   .sf-prefs[data-id='layer.sidebar'] .pf-mark,
   .sf-prefs[data-id='layer.sidebar'] .pf-search,
   .sf-prefs[data-id='layer.sidebar'] .pf-groups,
@@ -179,13 +133,7 @@ export const STYLES = minifyCss(css`
   /* The group's own chevron sits right after its summary and turns as it opens (Tern's is hidden). */
   [data-role='hermes.work.chev'] {
     opacity: 0.45;
-    transition: transform ${NORMAL_MOTION_MS.snappy}ms ${CRITICAL_EASE}, opacity ${NORMAL_MOTION_MS.fade}ms ease;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [data-role='hermes.work.chev'] {
-      transition-property: opacity;
-    }
+    transition: transform 0.15s ease, opacity 0.15s ease;
   }
 
   .sf-section.collapsed > .sf-section-head [data-role='hermes.work.chev'] {
@@ -196,16 +144,50 @@ export const STYLES = minifyCss(css`
     opacity: 0.85;
   }
 
-  /* Gateway notices: plain single-line copy in the host's status hues. */
-  [data-role='hermes.statusline.warn'],
-  [data-role='hermes.statusline.bad'],
-  [data-role='hermes.statusline.good'] {
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font: 400 ${TYPE.meta}px/1.4 var(--sans) !important;
+  /* Suppress Tern's omp-branded π intro shader over Hermes' PNG logo and the horizon band behind
+     the wordmark/version, while preserving Tern Reader's centered starting composer (.sf-fresh). */
+  [data-role='omp.welcome'] [data-role='omp.welcome.logo']::after {
+    display: none !important;
+    background-image: none !important;
+    animation: none !important;
+  }
+
+  [data-role='omp.welcome'] .sf-slot::before,
+  [data-role='omp.welcome'] .sf-slot::after {
+    display: none !important;
+    background-image: none !important;
+    animation: none !important;
+  }
+
+  /* The status strip under the composer: one quiet mono line, transparent and aligned to the
+     composer width in Reader (--rd-composer) and full width in Console/Spine (100% fallback). */
+  .sf-status[data-role='hermes.statusline'] {
+    height: 20px;
+    margin: 2px auto 8px !important;
+    padding: 0 16px;
+    width: 100%;
+    max-width: var(--rd-composer, 100%);
+    box-sizing: border-box;
+    background: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    font: 400 11.5px/20px var(--mono) !important;
+    color: var(--t3) !important;
+  }
+
+  [data-role='hermes.statusline.brand'] {
+    color: var(--sf-c-accent) !important;
+    font-weight: 600 !important;
+  }
+
+  [data-role='hermes.statusline.send'],
+  [data-role='hermes.statusline.stop'] {
+    color: var(--t1) !important;
+    cursor: pointer;
+  }
+
+  [data-role='hermes.statusline.stop'] {
+    color: var(--sf-c-error, var(--t1)) !important;
   }
 
   [data-role='hermes.statusline.warn'] {
@@ -231,23 +213,17 @@ export const STYLES = minifyCss(css`
     }
   }
 
-  [data-role='hermes.streak'],
-  [data-role='hermes.streak.turbo'] {
+  [data-role='hermes.streak'] {
     height: 1px;
     margin: 0 18px -1px;
-    background-image: linear-gradient(to right, transparent, var(--sf-p-accent, var(--accent)), transparent);
+    background-image: linear-gradient(to right, transparent, var(--accent), transparent);
     background-size: 30% 100%;
     background-repeat: no-repeat;
     animation: hermes-streak 1.8s ease-in-out infinite alternate;
   }
 
-  [data-role='hermes.streak.turbo'] {
-    animation-duration: 0.9s;
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    [data-role='hermes.streak'],
-    [data-role='hermes.streak.turbo'] {
+    [data-role='hermes.streak'] {
       animation: none;
       background-position: 50% 0;
     }
@@ -351,7 +327,7 @@ export const STYLES = minifyCss(css`
   /* What an MCP row runs or contacts, under its name, in full. */
   [data-role='hermes.connect.launch'] {
     margin: -4px 0 4px 22px;
-    font: 400 11px/16px var(--mono) !important;
+    font: 400 11.5px/16px var(--mono) !important;
     white-space: pre-wrap;
     word-break: break-all;
   }
@@ -372,7 +348,7 @@ export const STYLES = minifyCss(css`
 
   [data-role='hermes.connect.foot'] > .sf-text,
   [data-role='hermes.connect.note'] {
-    font-size: 12px !important;
+    font-size: 12.5px !important;
   }
 
   :is(
@@ -387,15 +363,15 @@ export const STYLES = minifyCss(css`
     justify-content: center;
     min-width: 76px;
     padding: 1px 10px !important;
-    border-radius: 4px;
+    border-radius: 6px;
     font: 500 12px/20px var(--sans) !important;
     cursor: pointer;
   }
 
   :is([data-role='hermes.connect.open'], [data-role='hermes.connect.approve'], [data-role='hermes.connect.retry']) {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sf-p-accent, var(--sf-c-accent)) 35%, transparent);
-    background: color-mix(in srgb, var(--sf-p-accent, var(--sf-c-accent)) 10%, transparent);
-    color: var(--sf-p-accent, var(--sf-c-accent)) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sf-c-accent) 35%, transparent);
+    background: color-mix(in srgb, var(--sf-c-accent) 10%, transparent);
+    color: var(--sf-c-accent) !important;
   }
 
   [data-role='hermes.connect.continue'] {
@@ -416,7 +392,7 @@ export const STYLES = minifyCss(css`
   }
 
   :is([data-role='hermes.connect.open'], [data-role='hermes.connect.approve'], [data-role='hermes.connect.retry'], [data-role='hermes.connect.continue']):hover {
-    background: color-mix(in srgb, var(--sf-p-accent, var(--sf-c-accent)) 18%, transparent);
+    background: color-mix(in srgb, var(--sf-c-accent) 18%, transparent);
   }
 
   [data-role='hermes.connect.skip']:hover {
@@ -427,15 +403,13 @@ export const STYLES = minifyCss(css`
   /* An image the next prompt carries: Tern's omp chip (thumbnail, name, size) with a ✕ after
      them, in a third column of its grid. */
   .sf-card[data-role='omp.composer.chip'] > .sf-card-body > [data-role='hermes.composer.remove'] {
-    align-items: center;
-    justify-content: center;
     grid-column: 3;
     grid-row: 1 / 3;
     align-self: center;
     width: 20px;
     height: 20px;
     margin-right: -6px;
-    border-radius: 4px;
+    border-radius: 6px;
     color: var(--t3);
     cursor: pointer;
   }
@@ -454,9 +428,72 @@ export const STYLES = minifyCss(css`
     font: 500 12px/20px var(--sans) !important;
   }
 
-  /* omp's ask theme draws a radio at the start of each option without moving the text over. */
-  [data-role='omp.ask.option'] {
-    padding-left: 34px !important;
+  /* The clarify sheet's options: Tern spaces omp's ask rows inside the dock's ask editor; in a
+     sheet the rows lose their padding, so the radio or checkbox sits under the label. */
+  .sf-overlay[data-role='omp.overlay.ask'] .sf-list[data-role='omp.ask.options'] .sf-item {
+    padding: 8px 12px 8px 40px !important;
+  }
+
+  .sf-overlay[data-role='omp.overlay.ask'] .sf-list[data-role='omp.ask.options'] .sf-item-detail:empty {
+    display: none;
+  }
+
+  /* A long label wraps beside the key that picks it, which stays at the row's end (after its
+     Recommended chip) on the first line. */
+  .sf-overlay[data-role='omp.overlay.ask'] .sf-list[data-role='omp.ask.options'] .sf-item-label {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .sf-overlay[data-role='omp.overlay.ask'] .sf-list[data-role='omp.ask.options'] .sf-item-value {
+    align-self: flex-start;
+  }
+
+  .sf-overlay[data-role='omp.overlay.ask'] .sf-list[data-role='omp.ask.options'] .sf-item-hint {
+    align-self: flex-start;
+    margin-top: 2px;
+    margin-left: auto;
+  }
+
+  .sf-overlay[data-role='omp.overlay.ask'] .sf-list[data-role='omp.ask.options'] .sf-item-value:not(.sf-hidden) + .sf-item-hint {
+    margin-left: 0;
+  }
+
+  /* A long question's context under its title: body text, scrolling when it is long. */
+  [data-role='hermes.ask.context'] {
+    max-height: 30vh;
+    overflow-y: auto;
+    font: 400 13.5px/1.5 var(--sans) !important;
+    color: var(--t2);
+  }
+
+  /* The keys a question sheet takes, quiet beside its buttons. */
+  .sf-row[data-role='hermes.ask.keys'] {
+    flex: 0 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    font: 500 11.5px/1 var(--sans);
+    color: var(--t3);
+  }
+
+  [data-role='hermes.ask.keys'] .kbd {
+    height: 16px;
+    min-width: 18px;
+    font-size: 10.5px;
+  }
+
+  /* The clarify card: the user's answer, then the choices offered, each after a mark in one column. */
+  :is([data-role='hermes.ask.verdict'], [data-role^='hermes.ask.choice'], [data-role='hermes.ask.waiting']) {
+    font: 400 14px/22px var(--sans) !important;
+  }
+
+  :is([data-role='hermes.ask.verdict'], [data-role^='hermes.ask.choice']) > :first-child {
+    flex: none;
+    width: 16px;
+    height: 22px;
+    justify-content: center;
+    text-align: center;
   }
 
   /* A steer's status under its words is a note, not code. */
@@ -464,34 +501,13 @@ export const STYLES = minifyCss(css`
     font-family: var(--sans) !important;
   }
 
-  /* HUD pills and goal/loop capsules: status-pill grammar, with gold reserved for keyboard focus. */
-  .sf-row[data-role='omp.hud'] {
-    max-width: 100%;
-    flex-wrap: wrap;
-    row-gap: 4px;
-  }
-
-  .sf-row:is([data-role='omp.hud.pill'], [data-role='hermes.automation.item']) {
-    min-width: 0;
-    max-width: 100%;
-    border: 1px solid var(--l3);
-    border-radius: ${RADIUS.pill}px !important;
-    background: var(--l1) !important;
+  /* A pill holding the keys (Down from an empty prompt): ringed in the accent, without the pick mark's side bar. */
+  .sf-row[data-role='omp.hud.pill'][data-mark='pick'] {
+    box-shadow: inset 0 0 0 1px var(--accent) !important;
     color: var(--t1) !important;
   }
 
-  .sf-row:is([data-role='omp.hud.pill'], [data-role='hermes.automation.item']),
-  .sf-row:is([data-role='omp.hud.pill'], [data-role='hermes.automation.item']) :is(.sf-text, .sf-elapsed) {
-    font: 500 ${TYPE.label}px/1.4 ${MONO} !important;
-    letter-spacing: ${TRACK.caps} !important;
-    text-transform: uppercase;
-  }
-
-  .sf-row:is([data-role='omp.hud.pill'], [data-role='hermes.automation.item'])[data-mark='pick'] {
-    box-shadow: inset 0 0 0 2px var(--sf-p-accent, var(--accent)) !important;
-  }
-
-  .sf-row:is([data-role='omp.hud.pill'], [data-role='hermes.automation.item'])[data-mark='pick']::after {
+  .sf-row[data-role='omp.hud.pill'][data-mark='pick']::after {
     display: none;
   }
 
@@ -516,7 +532,7 @@ export const STYLES = minifyCss(css`
   [data-role='hermes.reconnect'] {
     width: min(736px, calc(100% - 8px));
     margin: 0 auto 6px !important;
-    font: 400 12px/22px var(--sans) !important;
+    font: 400 12.5px/22px var(--sans) !important;
     color: var(--t2);
   }
 
@@ -540,7 +556,7 @@ export const STYLES = minifyCss(css`
     border-radius: 999px;
     background: var(--l1);
     cursor: pointer;
-    transition: background ${NORMAL_MOTION_MS.snappy}ms ease;
+    transition: background 0.15s ease;
   }
 
   .sf-row[data-role='hermes.automation.item']:hover {
@@ -548,7 +564,7 @@ export const STYLES = minifyCss(css`
   }
 
   .sf-row[data-role='hermes.automation.item'][data-mark='pick'] {
-    box-shadow: inset 0 0 0 1px var(--sf-p-accent, var(--accent)) !important;
+    box-shadow: inset 0 0 0 1px var(--accent) !important;
   }
 
   .sf-row[data-role='hermes.automation.item'][data-mark='pick']::after {
@@ -594,10 +610,8 @@ export const STYLES = minifyCss(css`
     margin-left: -2px;
   }
 
-  [data-role='hermes.composer.turbo'] {
-    background: var(--l1);
-    border-radius: 4px;
-    padding: 0 4px;
+  [data-role='hermes.composer.fast'] + [data-role='hermes.composer.fast'] {
+    margin-left: -7px;
   }
 
   /* A background card's process line opens the Background sheet. */
@@ -610,15 +624,42 @@ export const STYLES = minifyCss(css`
     background: var(--l1);
   }
 
+  /* Keep agent rows (solo or inside cards) constrained to the chat measure so long goals truncate
+     instead of pushing the card past the right edge of the column. */
+  .sf-agent {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  .sf-agent > .sf-agent-row {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  .sf-agent > .sf-agent-row > .sf-agent-task {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* A one-agent delegation: the agent's own row as one soft tile, a click opening the agent. */
   .sf-agent[data-role='hermes.task.solo'] {
     margin: 6px 0 !important;
     padding: 6px 12px !important;
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--sf-card-bg);
     box-shadow: inset 0 0 0 1px var(--l2);
     cursor: pointer;
-    transition: background ${NORMAL_MOTION_MS.fade}ms ease;
+    transition: background 120ms ease;
   }
 
   .sf-agent[data-role='hermes.task.solo']:hover {
@@ -682,7 +723,7 @@ export const STYLES = minifyCss(css`
     box-shadow: inset 2px 0 0 var(--l3) !important;
     background: none !important;
     font-family: var(--sans) !important;
-    font-size: 13px !important;
+    font-size: 14px !important;
   }
 
   /* A turn Hermes started by itself: set apart from the answer above, like a new prompt is. */
@@ -690,211 +731,6 @@ export const STYLES = minifyCss(css`
     margin-top: 28px !important;
     margin-bottom: 4px !important;
     font-family: var(--sans) !important;
-  }
-
-  /* ── Pull requests (prs/view.tsx): one view in the PR aside and the sheet ── */
-  /* Prose in sans in the aside and the sheet (their text defaults to mono); code,
-     paths and diffs keep mono. */
-  :is([data-role='hermes.pr.frame'], [data-role='hermes.pr.asideview'])
-    :is(.sf-text, .sf-md, .md, .sf-card-head, .sf-section-head, .sf-tabs, .sf-badge) {
-    font-family: var(--sans) !important;
-  }
-
-  /* (Tern's \`:is()\` takes compound selectors only: \`.md code\` gets a rule of its own.) */
-  :is([data-role='hermes.pr.frame'], [data-role='hermes.pr.asideview']) :is(.sf-t-mono, .sf-diff, .sf-code) {
-    font-family: var(--mono) !important;
-  }
-
-  :is([data-role='hermes.pr.frame'], [data-role='hermes.pr.asideview']) .md code {
-    font-family: var(--mono) !important;
-  }
-
-  :is([data-role='hermes.pr.frame'], [data-role='hermes.pr.asideview']) .sf-md {
-    font-size: 13px;
-  }
-
-  /* GitHub ticks a done task; it does not strike it through. */
-  :is([data-role='hermes.pr.frame'], [data-role='hermes.pr.asideview']) li.task.done :is(*, .li-t) {
-    text-decoration: none !important;
-    color: inherit !important;
-  }
-
-  [data-role='hermes.pr.head'] {
-    padding: 2px 2px 0;
-  }
-
-  /* Each header row spans the view; its text takes the room its trailing parts leave. */
-  [data-role='hermes.pr.head'] > .sf-row,
-  [data-role='hermes.pr.tabs'] {
-    align-self: stretch;
-    width: 100%;
-  }
-
-  [data-role='hermes.pr.head'] > .sf-row > .sf-text {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  [data-role='hermes.pr.head'] > .sf-row > :is([data-role='hermes.pr.checkout'], [data-role='hermes.pr.size']) {
-    flex: none;
-    margin-left: auto;
-  }
-
-  [data-role='hermes.pr.head'] > .sf-row > :is(.sf-badge, .sf-icon) {
-    flex: none;
-  }
-
-  [data-role='hermes.pr.title'] {
-    font: 600 20px/1.3 var(--sans) !important;
-    letter-spacing: -.01em;
-    color: var(--t1) !important;
-  }
-
-  [data-role='hermes.pr.meta'],
-  [data-role='hermes.pr.branch'] {
-    font-size: 12px;
-  }
-
-  [data-role='hermes.pr.checkout'] {
-    cursor: pointer;
-  }
-
-  [data-role='hermes.pr.tabs'] {
-    padding: 8px 0;
-    box-shadow: inset 0 1px 0 var(--l2), inset 0 -1px 0 var(--l2);
-  }
-
-  [data-role='hermes.pr.checkstate'] {
-    cursor: pointer;
-    font-size: 12px;
-  }
-
-  [data-role='hermes.pr.body'] {
-    padding: 4px 2px 8px;
-  }
-
-  [data-role='hermes.pr.comment'],
-  [data-role='hermes.pr.thread'] {
-    background: var(--sf-card-bg) !important;
-    box-shadow: inset 0 0 0 1px var(--l2) !important;
-    border-radius: 8px !important;
-  }
-
-  [data-role='hermes.pr.comment'] > .sf-card-head,
-  [data-role='hermes.pr.thread'] > .sf-card-head {
-    box-shadow: inset 0 -1px 0 var(--l2);
-    font-family: var(--sans) !important;
-  }
-
-  [data-role='hermes.pr.permalink'] {
-    font-size: 12px;
-  }
-
-  [data-role='hermes.pr.reply'] {
-    padding: 8px 0 0 12px;
-    box-shadow: inset 2px 0 0 var(--l2);
-  }
-
-  [data-role='hermes.pr.event'],
-  [data-role='hermes.pr.commits'] {
-    padding: 0 6px;
-    font-size: 13px;
-  }
-
-  [data-role='hermes.pr.commit'] {
-    padding-left: 22px;
-    font-size: 12px;
-  }
-
-  [data-role='hermes.pr.details'] > .sf-section-head {
-    font-weight: 600;
-  }
-
-  /* The file list beside the diffs where there is room, above them where there is not. */
-  [data-role='hermes.pr.files'] {
-    flex-wrap: wrap;
-  }
-
-  [data-role='hermes.pr.files'] > .sf-col:last-child {
-    flex: 1 1 520px;
-  }
-
-  [data-role='hermes.pr.filelist'] {
-    flex: 1 0 260px;
-    max-width: 320px;
-    position: sticky;
-    top: 0;
-    max-height: 100%;
-    overflow-y: auto;
-  }
-
-  [data-role='hermes.pr.fileitem'] {
-    padding: 3px 8px;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 12px;
-  }
-
-  [data-role='hermes.pr.fileitem']:hover {
-    background: var(--l1);
-  }
-
-  [data-role='hermes.pr.check'] {
-    padding: 2px 4px;
-    font-size: 13px;
-  }
-
-  /* The sheet: the view fills the overlay; only the body scrolls. */
-  [data-role='hermes.pr.frame'] {
-    height: 100%;
-    min-height: 0;
-    gap: 12px !important;
-  }
-
-  [data-role='hermes.pr.frame'] > [data-role='hermes.pr.body'] {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-  }
-
-  /* The PR aside is Tern's settings sheet: its search, page title and empty state say nothing here. */
-  [data-role='hermes.pr.aside'] :is(.pf-search, .pf-head, .pf-eyebrow, .pf-none, .pf-groups) {
-    display: none !important;
-  }
-
-  [data-role='hermes.pr.aside'] .pf-extra {
-    margin-top: 0 !important;
-  }
-
-  [data-role='hermes.pr.asideview'] [data-role='hermes.pr.checkout'] {
-    display: none;
-  }
-
-  /* The PR pill's menu: a tray above the composer, as wide as it. */
-  .sf-overlay[data-role='hermes.pr.menu'] .sf-ov-card {
-    width: 720px;
-    max-width: 100%;
-    font-family: var(--sans);
-  }
-
-  [data-role='hermes.pr.menu.row'] {
-    padding: 7px 10px;
-    border-radius: 8px;
-    cursor: pointer;
-  }
-
-  [data-role='hermes.pr.menu.row']:hover,
-  [data-role='hermes.pr.menu.row'][data-mark='pick'] {
-    background: var(--l1);
-  }
-
-  [data-role='hermes.pr.menu.foot'] {
-    padding: 8px 10px 2px;
-    box-shadow: inset 0 1px 0 var(--l2);
-    font-size: 12px;
   }
 
   /* The composer's completion list, readable like t3code's: it sits above the composer (anchored in
@@ -908,7 +744,7 @@ export const STYLES = minifyCss(css`
 
   .sf-overlay[data-role='omp.autocomplete'] .sf-item-label {
     max-width: 40% !important;
-    font: 550 13px/1.35 var(--sans) !important;
+    font: 550 13.5px/1.35 var(--sans) !important;
   }
 
   .sf-overlay[data-role='omp.autocomplete'] [data-role='hermes.complete.path'] .sf-item-label {
@@ -955,42 +791,171 @@ export const STYLES = minifyCss(css`
     padding: 8px 10px;
     border-radius: 8px;
     background: var(--l1);
-    font-size: 12px;
+    font-size: 12.5px;
     overflow-wrap: anywhere;
     word-break: break-all;
   }
 
   [data-role='hermes.sessions.tool'] {
-    font: 12px/1.45 var(--mono);
+    font: 12.5px/1.45 var(--mono);
   }
 
-  /* The native button a control sits in (pressable, view/ui/button.tsx) draws nothing itself: as
-     wide as the control in a row, as wide as the line in a column. One that carries a role of
-     omp's (Send, Stop) keeps the display omp's sheets give it; one of ours lays out its content
-     as the control did. A goal or loop capsule may still give way. */
-  button.sf-el.hermes-press {
-    flex: none;
-    min-width: 0;
+  /* The Background sheet gives its detail the room: the list about 40%, the detail (command,
+     chart, output) about 60%. A session has few processes, so a wide list is mostly empty. */
+  .sf-picker[data-id='layer.background'] .pk-pv {
+    width: 60% !important;
   }
 
-  button.sf-el.hermes-press:is(:not([data-role]), [data-role^='hermes.']) {
-    display: flex;
-    flex-direction: column;
+  /* ── Mobile & narrow viewports (tern web on phones, narrow split panes) ────────────────────────
+     Only @media (max-width: Npx) is used here — Tern's CSS parser rejects min-width, range
+     syntax, hover and comma media queries. */
+  @media (max-width: 640px) {
+    /* Stack side-by-side picker previews vertically so lists stay readable on 360-430px screens. */
+    .sf-picker .pk-body {
+      flex-direction: column !important;
+    }
+
+    .sf-picker .pk-pv,
+    :is(.sf-picker[data-role='hermes.sessions'], .sf-picker[data-id='layer.sessions']) .pk-pv,
+    .sf-picker[data-id='layer.background'] .pk-pv {
+      width: 100% !important;
+      max-width: 100% !important;
+      max-height: 36vh !important;
+      overflow-y: auto !important;
+      border-left: none !important;
+      border-top: 1px solid var(--l2) !important;
+    }
+
+    /* Full-width overlays & autocomplete cards with unwrapped labels. */
+    .sf-overlay .sf-ov-card,
+    .sf-overlay[data-role='omp.autocomplete'] .sf-ov-card {
+      width: calc(100% - 12px) !important;
+      max-width: calc(100% - 12px) !important;
+    }
+
+    .sf-overlay[data-role='omp.autocomplete'] .sf-item-label {
+      max-width: 100% !important;
+    }
+
+    /* Composer bar: wrap cleanly, truncate long model names so Effort and Send/Stop stay reachable. */
+    [data-role='omp.composer.bar'] {
+      flex-wrap: wrap !important;
+      gap: 6px !important;
+    }
+
+    [data-role='omp.composer.model'] {
+      max-width: 55vw;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    /* Comfortable touch targets (>= 36px) for primary composer, queue, HUD and modal controls. */
+    :is(
+        [data-role='omp.composer.model'],
+        [data-role='omp.composer.effort'],
+        [data-role='omp.composer.send'],
+        [data-role='omp.composer.stop'],
+        [data-role='omp.working.stop'],
+        [data-role='omp.hud.pill'],
+        [data-role='omp.queue.steer'],
+        [data-role='omp.queue.edit'],
+        [data-role='omp.queue.discard'],
+        [data-role='hermes.queue.toggle'],
+        [data-role='hermes.queue.prev'],
+        [data-role='hermes.queue.next'],
+        [data-role='hermes.automation.item'],
+        [data-role='hermes.connect.open'],
+        [data-role='hermes.connect.approve'],
+        [data-role='hermes.connect.retry'],
+        [data-role='hermes.connect.continue'],
+        [data-role='hermes.connect.skip']
+      ) {
+      min-height: 36px !important;
+      padding-top: 6px !important;
+      padding-bottom: 6px !important;
+    }
+
+    .sf-overlay[data-role='omp.overlay.ask'] .sf-list[data-role='omp.ask.options'] .sf-item {
+      min-height: 44px !important;
+      padding: 10px 12px 10px 36px !important;
+    }
+
+    .sf-card[data-role='omp.composer.chip'] > .sf-card-body > [data-role='hermes.composer.remove'] {
+      width: 32px !important;
+      height: 32px !important;
+      margin-right: -2px;
+    }
+
+    /* Wrap HUD pills, queued rows and connect rows instead of overflowing horizontally. */
+    :is([data-role='omp.hud'], [data-role='omp.queue.item'], [data-role='hermes.queue.pages'], [data-role='hermes.connect.row']) {
+      flex-wrap: wrap !important;
+    }
+
+    /* Touchscreens have no hover: keep timestamps and chevrons legible without hovering. */
+    [data-role='hermes.work.time'] {
+      opacity: 0.7;
+    }
+
+    [data-role='hermes.work.chev'] {
+      opacity: 0.75;
+    }
+
+    /* Hide desktop keyboard-shortcut clutter that wastes horizontal space on phones. */
+    [data-role='omp.hud.hint'],
+    [data-role='hermes.ask.keys'],
+    [data-role='omp.working.stop'] .kbd,
+    [data-role='omp.queue.steer'] .kbd,
+    [data-role='omp.queue.edit'] .kbd {
+      display: none !important;
+    }
+
+    /* Tighten indents and clamp horizontal widths so wide code/tables scroll inside their card. */
+    [data-role='hermes.work.detail'],
+    [data-role='hermes.work.thought'] {
+      margin: 2px 0 8px 10px !important;
+    }
+
+    [data-role='hermes.work.group'] > .sf-section-body {
+      margin: 2px 0 6px 4px !important;
+      padding-left: 10px !important;
+    }
+
+    [data-role='hermes.todos'],
+    [data-role='hermes.automation'],
+    [data-role='hermes.reconnect'] {
+      width: calc(100% - 8px) !important;
+      max-width: 100% !important;
+    }
+
+    [data-role='hermes.todos.now'] {
+      max-width: 45vw;
+    }
+
+    [data-role='hermes.user.attachment'] {
+      max-width: 100%;
+    }
+
+    .sf-md pre,
+    .sf-md table,
+    [data-role='hermes.work.detail'] {
+      max-width: 100%;
+      overflow-x: auto;
+      box-sizing: border-box;
+    }
+
+    .sf-status[data-role='hermes.statusline'] {
+      padding: 0 8px;
+    }
   }
 
-  /* A wait tile a click opens sits in its button: the button takes the tile's place in omp's grid. */
-  [data-role='omp.job.tiles'] > button.sf-el.hermes-press {
-    flex: 1 1 240px;
-    display: flex;
-    min-width: 0;
-  }
+  @media (max-width: 480px) {
+    [data-role='omp.welcome'] [data-role='omp.welcome.logo'] {
+      width: 36px !important;
+      height: 36px !important;
+    }
 
-  [data-role='omp.job.tiles'] > button.sf-el.hermes-press > [data-role='omp.job.tile'] {
-    flex: 1 1 auto;
+    [data-role='hermes.connect.launch'] {
+      margin-left: 0;
+    }
   }
-
-  [data-role='hermes.automation'] > button.sf-el.hermes-press {
-    flex: 0 1 auto;
-    max-width: 100%;
-  }
-`)
+`

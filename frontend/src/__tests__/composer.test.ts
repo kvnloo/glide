@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import type { Key } from '@stencil-hq/tern'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { App } from '../app/chat.js'
 import { Composer } from '../draft/composer.js'
 
 import { FakeGateway, fakeTern, given, key, settle } from './fakes.js'
@@ -179,43 +178,6 @@ describe('Composer', () => {
 
 // WP24: a paste is the draft's only while the draft holds it.
 describe('Composer: the pastes a draft holds', () => {
-  it('keeps unknown history literal through edits and undo, while restoring the prior draft on Down', () => {
-    history.push('Review {!echo old}')
-    const c = new Composer()
-    c.paste('draft')
-    c.move(2)
-    c.key(key('up'))
-    expect(c.text).toBe('Review {!echo old}')
-    expect(c.literal).toBe(true)
-    c.splice(14, 17, 'new')
-    expect(c.shellPasted).toContain(c.text)
-    c.undo()
-    expect(c.literal).toBe(true)
-    c.redo()
-    expect(c.literal).toBe(true)
-    // Re-enter history and return to the saved active draft with its original caret and taint.
-    c.set('draft', { cursor: 2, literal: true })
-    c.key(key('up'))
-    c.key(key('down'))
-    expect([c.text, c.cursor, c.literal]).toEqual(['draft', 2, true])
-  })
-
-  it('keeps edited pasted fragments literal until the whole draft is cleared and retyped', () => {
-    const c = new Composer()
-    c.paste('!echo safe')
-    c.splice(6, 10, 'other')
-    expect(c.literal).toBe(true)
-    expect(c.shellPasted).toContain('!echo other')
-    c.undo()
-    expect(c.literal).toBe(true)
-    c.redo()
-    expect(c.literal).toBe(true)
-    c.set('')
-    typed(c, '!echo typed')
-    expect(c.literal).toBe(false)
-    expect(c.pasted).toEqual([])
-  })
-
   it('forgets them when set() replaces the draft, unless the caller passes them', () => {
     const c = new Composer()
     c.key(key('paste', { text: '!rm -rf x' }))
@@ -252,7 +214,8 @@ describe('Composer: the pastes a draft holds', () => {
   })
 
   it('a `!cmd` typed after Ctrl+C cleared a pasted one runs: the old paste is not the new draft', async () => {
-    process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'glide-composer-'))
+    process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'hermes-tern-composer-'))
+    const { App } = await import('../app/chat.js')
     const gw = new FakeGateway({ replies: { 'shell.exec': () => ({ code: 0, stderr: '', stdout: 'hi' }) } })
     const tern = fakeTern()
     const app = new App(tern.session, gw.client, '')
@@ -279,7 +242,8 @@ describe('Composer: the pastes a draft holds', () => {
   })
 
   it('a pasted `!cmd` that Ctrl+C cleared and Ctrl+Z brought back still goes as written, not to the shell', async () => {
-    process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'glide-composer-'))
+    process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'hermes-tern-composer-'))
+    const { App } = await import('../app/chat.js')
     const gw = new FakeGateway({ replies: { 'shell.exec': () => ({ code: 0, stderr: '', stdout: 'hi' }) } })
     const tern = fakeTern()
     const app = new App(tern.session, gw.client, '')

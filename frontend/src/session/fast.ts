@@ -27,7 +27,7 @@ const TIERS: Record<FastWord, string> = { fast: 'priority', normal: '', ultrafas
 /** The gateway's word for a tier, `normal` for anything else. */
 export const fastWord = (value: unknown): FastWord => (value === 'fast' || value === 'ultrafast' ? value : 'normal')
 
-/** The session’s active fast tier. Glide presents ultrafast as Turbo. */
+/** The dock's bolt: the tier the session runs on, when it is a fast one. */
 export function fastTier(info: SessionLiveInfo | null | undefined): 'fast' | 'ultrafast' | undefined {
   return info?.fast ? (info.service_tier === 'ultrafast' ? 'ultrafast' : 'fast') : undefined
 }
@@ -39,7 +39,7 @@ const FAST_WORDS: Record<string, string> = { '': 'toggle', fast: 'fast', normal:
 export function fastValue(arg: string): string | null {
   const word = arg.trim().toLowerCase()
 
-  return Object.hasOwn(FAST_WORDS, word) ? FAST_WORDS[word] ?? null : null
+  return FAST_WORDS[word] ?? null
 }
 
 const describe = (word: FastWord) =>
