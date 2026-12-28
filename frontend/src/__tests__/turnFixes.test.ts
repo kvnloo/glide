@@ -21,7 +21,7 @@ import { FakeGateway, fakeTern, given, key, type Reply, settle } from './fakes.j
 
 vi.mock('@hermes/shared/prompt-history', () => ({ append: () => undefined, load: () => [] }))
 
-process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'hermes-tern-turn-fixes-'))
+process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'glide-turn-fixes-'))
 
 const { App } = await import('../app/chat.js')
 
@@ -325,6 +325,7 @@ describe('/compress takes back only its own compaction, and only in its own sess
     const host: SessionHost = {
       busy: false,
       compressing,
+      draft: () => undefined,
       enqueue: () => undefined,
       gw: gw.client,
       notice,
@@ -364,6 +365,7 @@ describe('/compress takes back only its own compaction, and only in its own sess
     const host = sessionHost({
       activity: new Activity(),
       changed: () => undefined,
+      draft: () => undefined,
       gw: new FakeGateway().client,
       life: { reload: () => Promise.resolve(undefined), resume: () => Promise.resolve() },
       queue: { count: () => 0 },

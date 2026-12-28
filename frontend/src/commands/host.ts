@@ -27,6 +27,8 @@ export interface SessionHostCx {
   readonly life: Pick<SessionLifecycle, 'reload' | 'resume'>
   readonly transcript: Pick<Transcript, 'notice' | 'panel' | 'steer'> & { readonly compactions: Pick<Compactions, 'compacted' | 'compacting' | 'uncompact'> }
   changed(): void
+  /** Puts `text` in the composer, before any draft there. */
+  draft(text: string): void
   /** A compaction started (`manual`: /compress's) or ended. */
   setCompacting(on: boolean, opts: { manual: boolean }): void
   /** Submits `text` as the draft would, behind the turn whatever busy_input_mode says. */
@@ -43,6 +45,10 @@ export function sessionHost(cx: SessionHostCx): SessionHost {
   return {
     get busy() {
       return cx.activity.busy !== null
+    },
+    draft: text => {
+      cx.draft(text)
+      cx.changed()
     },
     // A steer that fell back to the queue: steering carries no images.
     enqueue: text => cx.router.behind({ images: [], kind: 'app', text }),

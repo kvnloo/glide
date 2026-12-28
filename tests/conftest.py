@@ -1,4 +1,4 @@
-"""Test bootstrap: import the plugin directory as the package ``hermes_tern_plugin``.
+"""Test bootstrap: import the plugin directory as the package ``glide_plugin``.
 
 The Hermes plugin loader imports a directory plugin as a package (``hermes_plugins.<slug>``) so the
 relative imports in ``__init__.py`` resolve; tests mirror that under a stable alias. The modules
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-PACKAGE = "hermes_tern_plugin"
+PACKAGE = "glide_plugin"
 _ROOT = Path(__file__).resolve().parents[1]
 
 # ``python -m pytest`` from the repo root puts the root on sys.path, where this plugin's modules could
@@ -56,5 +56,5 @@ class _RepoRootIsNotATestPackage:
 
 
 def pytest_configure(config):
-    if not config.pluginmanager.has_plugin("hermes-tern-repo-root"):
-        config.pluginmanager.register(_RepoRootIsNotATestPackage(), "hermes-tern-repo-root")
+    if not config.pluginmanager.has_plugin("glide-repo-root"):
+        config.pluginmanager.register(_RepoRootIsNotATestPackage(), "glide-repo-root")

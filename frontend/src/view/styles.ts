@@ -213,6 +213,12 @@ export const STYLES = css`
     }
   }
 
+  /* The orb is taller than a line of text: centred on the draft's first line, which it never makes taller. */
+  [data-role='hermes.agent.orb'] {
+    flex: none;
+    margin: -7px 4px -7px -4px;
+  }
+
   [data-role='hermes.streak'] {
     height: 1px;
     margin: 0 18px -1px;

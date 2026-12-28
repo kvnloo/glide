@@ -102,22 +102,21 @@ export class ProgramStatus {
     this.#write = write
   }
 
-  /** Reads the status from `s` and reports it if it changed. */
-  sync(s: StatusSources) {
-    if (this.#closed) {
-      return
-    }
-
+  /** Reads the status from `s`, reports it if it changed, and returns it. */
+  sync(s: StatusSources): RunStatus {
     if (s.working && s.sid) {
       this.#ranIn = s.sid
     }
 
-    const body = reportBody(runStatus(s, s.sid !== null && s.sid === this.#ranIn))
+    const status = runStatus(s, s.sid !== null && s.sid === this.#ranIn)
+    const body = reportBody(status)
 
-    if (body !== this.#reported) {
+    if (!this.#closed && body !== this.#reported) {
       this.#reported = body
       this.#write(body)
     }
+
+    return status
   }
 
   /** The pane ends: the record goes, so no `done` outlives the session that set it. */

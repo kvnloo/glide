@@ -10,7 +10,7 @@ import { REQUIRED_CAPABILITIES } from '../hermes/requirements.js'
 
 import { FakeGateway, fakeTern } from './fakes.js'
 
-process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'hermes-tern-requirements-'))
+process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'glide-requirements-'))
 // The tab's title is not this test's; it would print to the runner's terminal.
 vi.mock('../surface/osc.js', () => ({ reportCwd: () => undefined, reportProgramStatus: () => undefined, setTabTitle: () => undefined }))
 
@@ -57,7 +57,7 @@ describe('what the gateway must support', () => {
 
     expect(gw.methods('session.create')).toHaveLength(0)
     expect(notices(app)).toEqual([
-      'This Hermes is older than hermes tern needs (it lacks session-transcript-v1). Run `hermes update`, then start `hermes tern` again.'
+      'This Hermes is older than hermes glide needs (it lacks session-transcript-v1). Run `hermes update`, then start `hermes glide` again.'
     ])
   })
 
@@ -67,7 +67,7 @@ describe('what the gateway must support', () => {
 
     expect(gw.methods('session.create')).toHaveLength(0)
     expect(notices(app)).toEqual([
-      'This Hermes is older than hermes tern needs (it lacks session-list-cursor-v1). Run `hermes update`, then start `hermes tern` again.'
+      'This Hermes is older than hermes glide needs (it lacks session-list-cursor-v1). Run `hermes update`, then start `hermes glide` again.'
     ])
   })
 

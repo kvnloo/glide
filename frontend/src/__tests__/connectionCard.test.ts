@@ -14,7 +14,7 @@ import type { TranscriptContext } from '../view/transcript.js'
 
 import { FakeGateway, fakeTern, key, must } from './fakes.js'
 
-const home = mkdtempSync(join(tmpdir(), 'hermes-tern-live-connect-'))
+const home = mkdtempSync(join(tmpdir(), 'glide-live-connect-'))
 process.env['HERMES_HOME'] = home
 
 /** The links the app opened in the browser. */

@@ -6,8 +6,8 @@ import types
 
 import pytest
 
-from hermes_tern_plugin.backend.gateway import pull_requests
-from hermes_tern_plugin.backend.shared import sessions
+from glide_plugin.backend.gateway import pull_requests
+from glide_plugin.backend.shared import sessions
 
 
 class FakeCtx:
@@ -177,7 +177,7 @@ def test_a_change_tells_the_panes_of_the_conversation_once(prs, ctx):
 
 # ── Which hosts a link may name (the enterprise token goes only to a host the user listed) ─────
 
-KEY = "plugins.entries.hermes-tern.settings.enterprise_hosts"
+KEY = "plugins.entries.glide.settings.enterprise_hosts"
 
 
 @pytest.mark.parametrize("args", [

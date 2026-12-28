@@ -22,5 +22,5 @@ export async function missingCapabilities(gw: Requester): Promise<string[]> {
 
 /** What the pane says when the gateway lacks `missing`. */
 export function tooOldNotice(missing: readonly string[]): string {
-  return `This Hermes is older than hermes tern needs (it lacks ${missing.join(', ')}). Run \`hermes update\`, then start \`hermes tern\` again.`
+  return `This Hermes is older than hermes glide needs (it lacks ${missing.join(', ')}). Run \`hermes update\`, then start \`hermes glide\` again.`
 }

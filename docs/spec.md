@@ -1,8 +1,8 @@
-# hermes tern: spec and scope
+# hermes glide: spec and scope
 
 ## Goal
 
-`hermes tern` is Sid's daily Hermes: a native Tern agent UI that runs on upstream Hermes `main`
+`hermes glide` is Sid's daily Hermes: a native Tern agent UI that runs on upstream Hermes `main`
 as this plugin alone. It covers what he relied on in his OpenTUI fork, adds what only Tern can
 do (native subagent views, Tern's own themes, files and git in the terminal), and it ships as
 small merged pull requests, each one tried in a lab tab first.
@@ -16,11 +16,11 @@ prove it.
   the gateway's JSON-RPC methods and events and opens none of Hermes' files. The Python half uses
   the plugin context and the imports on Hermes' published plugin list. Data the gateway does not
   serve is a gap to report to Hermes, not a file to read. No `HERMES_*` variables for settings: the plugin keeps its own in
-  `<home>/hermes-tern/settings.json`.
+  `<home>/glide/settings.json`.
 - **Tern draws.** Prefer Tern's elements and roles (omp's vocabulary) over hand-drawn layout, so
   Tern's chat styles, themes and motion apply.
-- **Ship small.** One feature per branch in `~/github/hermes-tern-subagents`; PR to `main`,
-  merge, fast-forward `~/github/hermes-tern` (the plugin Hermes loads), play a sound.
+- **Ship small.** One feature per branch in `~/github/glide-subagents`; PR to `main`,
+  merge, fast-forward `~/github/glide` (the plugin Hermes loads), play a sound.
 - **Prove it in the lab.** `lab/fake_model.py` plus a headless `tern serve` for screenshots;
   a tab in Sid's window for the demo. Tests for the logic (`bun run check`).
 
@@ -62,8 +62,8 @@ prove it.
 Sid wants to watch a subagent the way he watches the main chat, and to talk to it.
 
 - **Sidebar pane.** From the hub (and a key on a Task card row), open the agent in a real Tern
-  split beside the chat: a second `hermes tern` process in agent mode (`tern split $TERN_PANE
-  right -- hermes tern --agent <session> <subagent>`). It draws the child's transcript with the
+  split beside the chat: a second `hermes glide` process in agent mode (`tern split $TERN_PANE
+  right -- hermes glide --agent <session> <subagent>`). It draws the child's transcript with the
   same transcript views as the main chat, live.
 - **Data.** The child's stored rows from the gateway: `session.transcript` with the parent's
   session id and the child's `subagent_id`, polled from a cursor while the child runs, rendered

@@ -4,7 +4,7 @@ Tern's `md` node draws more than Markdown: mermaid (through merman), inline svg,
 native images, GitHub README HTML (`<details>`, `<kbd>`, `<img>`), callouts, color swatches, and
 file links, and the frontend turns standalone `MEDIA:` lines into Tern's media viewer. The section
 is frozen into a session's prompt when its first turn or compaction builds it, for any non-subagent
-session created by ``hermes-tern`` or currently shown in a live Tern pane (``viewers.py``).
+session created by ``glide`` or currently shown in a live Tern pane (``viewers.py``).
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from typing import Any, Mapping
 from . import viewers
 
 # The client name the frontend sends on session.create (frontend/src/hermes/gatewayClient.ts CLIENT).
-CLIENT = "hermes-tern"
+CLIENT = "glide"
 
 PROMPT = """<tern_rendering>
 This chat renders in Tern with native Mermaid, SVG, charts, math, images, callouts, and side panes. Keep short factual answers plain. When explaining how something works, walking through architecture or flows, debugging a root cause, comparing options, or showing metrics or plans, lead with inline visuals: prefer 2-3 small focused figures over one giant diagram, and never restate what a figure shows.
@@ -48,4 +48,4 @@ def section(info: Mapping[str, Any]) -> str:
 
 
 def register(ctx) -> None:
-    ctx.register_system_prompt_section("hermes-tern.rendering", section)
+    ctx.register_system_prompt_section("glide.rendering", section)

@@ -3,7 +3,7 @@
 // dock from dockModel(), the layers, the transcript), and then the caret moves where it belongs,
 // sent only when that changed. Every step but those three only reads.
 
-import type { JSX } from '@stencil-hq/tern'
+import type { ImageProps, JSX } from '@stencil-hq/tern'
 
 import type { Hud } from '../chrome/hud.js'
 import type { Sidebar } from '../chrome/sidebar.js'
@@ -27,6 +27,8 @@ export interface FrameCx extends DockSources {
   readonly sidebar: Pick<Sidebar, 'node'>
   /** Tern has the aside feature: the session sidebar docks at the right edge. */
   aside(): boolean
+  /** The agent's orb as it stands, where Tern draws images (chrome/orb.ts). */
+  orb?(): ImageProps | undefined
   /** The dock's buttons, bound once. */
   readonly actions: DockActions
   /** The welcome card's logo, version and tip; the backend's version stands in for a missing one. */
@@ -151,7 +153,7 @@ export function drawFrame(cx: FrameCx, now = Date.now()) {
   }
 
   cx.surface.render({
-    dock: dockNodes(dock, cx.actions),
+    dock: dockNodes({ ...dock, orb: cx.orb?.() }, cx.actions),
     layer: [
       ...(cx.aside() ? [cx.sidebar.node('layer.sidebar')].filter(n => n !== null) : []),
       ...cx.overlays.map(o => o.node(`layer.${o.key}`)),

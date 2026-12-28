@@ -1,12 +1,12 @@
-name: hermes-tern
-label: Tern
-version: 0.1.0
+name: glide
+label: Glide
+version: 0.3.0
 manifest_version: 2
 kind: standalone
-description: "Hermes for Tern: the chat UI drawn natively by the Tern terminal over its Surface Protocol. Adds `hermes tern`."
-author: alt-glitch
+description: "Glide: Hermes' chat drawn natively by the Tern terminal, on top of alt-glitch/hermes-tern. Adds `hermes glide`."
+author: kvnloo
 license: MIT
-homepage: https://github.com/alt-glitch/hermes-tern
+homepage: https://github.com/kvnloo/glide
 tags: [tern, tui, frontend]
 requires_hermes: ">=0.23.0"
 provides_tools: [link_pull_request, unlink_pull_request, list_pull_requests, write_review_guide]

@@ -5,8 +5,8 @@ import types
 
 import pytest
 
-from hermes_tern_plugin.backend.gateway import viewers
-from hermes_tern_plugin.backend.shared import processes, sessions
+from glide_plugin.backend.gateway import viewers
+from glide_plugin.backend.shared import processes, sessions
 
 LINEAGE = {"live": ["stored", "live"]}
 

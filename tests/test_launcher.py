@@ -1,4 +1,4 @@
-"""`hermes tern`'s own launcher: its flags, the frontend's environment, and a terminal that is not Tern."""
+"""`hermes glide`'s own launcher: its flags, the frontend's environment, and a terminal that is not Tern."""
 
 import argparse
 import json
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from hermes_tern_plugin.backend.launch import launcher
+from glide_plugin.backend.launch import launcher
 
 
 def parse(argv, **top):
@@ -149,7 +149,7 @@ def test_an_older_hermes_gets_one_line_and_exit_1(launched, monkeypatch, capsys)
 def test_the_summary_names_the_session_the_pane_ended_on_after_a_quit_only(launched, hermes, code, quit):
     launched(parse([]), code=code, shows="s-last")
     summaries = [c for c in hermes.calls if c[0] == "summary"]
-    assert summaries == ([("summary", "s-last", "hermes tern")] if quit else [])
+    assert summaries == ([("summary", "s-last", "hermes glide")] if quit else [])
 
 
 def test_the_session_file_is_removed_after_the_frontend_exits(launched):

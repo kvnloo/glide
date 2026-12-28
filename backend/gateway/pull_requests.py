@@ -1,9 +1,9 @@
 """The session's pull requests: ``link_pull_request``, ``unlink_pull_request``,
 ``list_pull_requests`` and ``write_review_guide``, after T3 Code's tools of the same purpose.
 
-The agent links each PR it opens or works on; ``hermes tern`` counts them on its PR pill and hands them
+The agent links each PR it opens or works on; ``hermes glide`` counts them on its PR pill and hands them
 to Tern's ``prs`` plugin (github.com/alt-glitch/tern-plugins), which shows them beside the chat. Links live
-in ``<HERMES_HOME>/plugin-data/hermes-tern/pull-requests.json`` under the conversation's root
+in ``<HERMES_HOME>/plugin-data/glide/pull-requests.json`` under the conversation's root
 session, so a compressed conversation (whose session id changes) keeps them. A subagent runs in a
 session of its own; its links go to the conversation that delegated it:
 
@@ -19,13 +19,13 @@ plugin shows a Guide tab; the format is that plugin's (``prs/README.md`` § List
 Nothing here or in the frontend calls GitHub: a link is the URL's host, repository and number.
 
 The frontend reads a conversation's links with the plugin RPC method
-``plugin.hermes-tern.pull_requests.linked`` ``{session_id}``, which answers ``{"linked": [...]}`` like
+``plugin.glide.pull_requests.linked`` ``{session_id}``, which answers ``{"linked": [...]}`` like
 ``list_pull_requests``. When a link tool changes the list, the panes that show the conversation get the
-session event ``plugin.hermes-tern.pull_requests.changed`` and read it again: a subagent links from a
+session event ``plugin.glide.pull_requests.changed`` and read it again: a subagent links from a
 session of its own, so the parent's pane sees no tool result for it.
 
 A link may name only github.com or a GitHub Enterprise host the user listed in the plugin's
-``enterprise_hosts`` setting (``plugins.entries.hermes-tern.settings.enterprise_hosts``): the host
+``enterprise_hosts`` setting (``plugins.entries.glide.settings.enterprise_hosts``): the host
 comes from the model, so a link to any other host is refused.
 """
 
@@ -47,8 +47,8 @@ from ..shared import sessions
 
 logger = logging.getLogger(__name__)
 
-PLUGIN = "hermes-tern"
-TOOLSET = "hermes-tern"
+PLUGIN = "glide"
+TOOLSET = "glide"
 FILE = "pull-requests.json"
 # The plugin RPC method that reads a conversation's links, and the session event that says they changed.
 LINKED_METHOD = "pull_requests.linked"
@@ -73,7 +73,7 @@ _PORT = re.compile(r"[1-9][0-9]{0,4}")
 _NUMERIC = re.compile(r"[0-9]+|0x[0-9a-f]*")
 
 PROMPT = """<pull_request_linking>
-Use link_pull_request to register every pull request you create or work on in this session. Call it with the full PR URL right after you create a PR or start work on an existing PR. For a stack, call it for every layer, not only the current branch or the top PR. This applies when you create or update PRs through gh, gh stack, another CLI, or the API: those operations do not register the PR. Linking an already-linked PR is safe. The linked PRs show beside the chat in hermes tern. Before you finish PR work, call list_pull_requests and link any PR from your work that is missing. Do not link unrelated PRs that are mentioned only as background. If a link call fails, report the failure instead of saying the PR is linked.
+Use link_pull_request to register every pull request you create or work on in this session. Call it with the full PR URL right after you create a PR or start work on an existing PR. For a stack, call it for every layer, not only the current branch or the top PR. This applies when you create or update PRs through gh, gh stack, another CLI, or the API: those operations do not register the PR. Linking an already-linked PR is safe. The linked PRs show beside the chat in hermes glide. Before you finish PR work, call list_pull_requests and link any PR from your work that is missing. Do not link unrelated PRs that are mentioned only as background. If a link call fails, report the failure instead of saying the PR is linked.
 When the user asks you to guide them through a pull request, read it first (gh pr view, gh pr diff), then call write_review_guide with its head commit and the stops in reading order. The guide opens in the PR's Guide tab beside the chat; do not repeat it in your reply.
 </pull_request_linking>"""
 
@@ -93,7 +93,7 @@ LINK_SCHEMA = {
     "name": "link_pull_request",
     "description": (
         "Register every GitHub pull request you open or work on in this session, including each layer of a "
-        "stack, right after creating it. hermes tern shows linked pull requests (state, checks, reviews) beside "
+        "stack, right after creating it. hermes glide shows linked pull requests (state, checks, reviews) beside "
         "the chat. Pass the URL, or repository plus number. Linking an already-linked PR succeeds with "
         "already_linked=true."),
     "parameters": {"type": "object", "properties": _TARGET, "additionalProperties": False},
@@ -114,7 +114,7 @@ GUIDE_SCHEMA = {
     "name": "write_review_guide",
     "description": (
         "Write a review guide for a GitHub pull request: a short summary, then stops in reading order, each "
-        "with notes, the files it is about and questions for the reviewer. hermes tern opens it in the PR's "
+        "with notes, the files it is about and questions for the reviewer. hermes glide opens it in the PR's "
         "Guide tab beside the chat and links the PR. Read the PR first (gh pr view, gh pr diff). Writing again "
         "replaces the PR's guide."),
     "parameters": {
@@ -190,7 +190,7 @@ def enterprise_hosts(raw: Any) -> list[str]:
     for item in raw:
         host = normalize_host(item)
         if host is None:
-            logger.warning("hermes-tern: ignoring %r in %s: not a plain host name", item, CONFIG_PATH)
+            logger.warning("glide: ignoring %r in %s: not a plain host name", item, CONFIG_PATH)
         elif host != GITHUB and host not in hosts:
             hosts.append(host)
     return hosts
@@ -406,7 +406,7 @@ def _tell_viewers(tell: Tell, data: dict[str, Any], root: str) -> None:
             if tell(sid):
                 return
         except Exception:  # noqa: BLE001 - the links are saved; a pane that misses this reads them on its next adopt
-            logger.debug("hermes-tern: links of %s changed, not told to %s", root, sid, exc_info=True)
+            logger.debug("glide: links of %s changed, not told to %s", root, sid, exc_info=True)
 
 
 # ── Handlers ───────────────────────────────────────────────────────────────────────────────────
@@ -520,5 +520,5 @@ def register(ctx) -> None:
     ):
         ctx.register_tool(name=name, toolset=TOOLSET, schema=schema, handler=handler, emoji="🔗",
                           description=schema["description"])
-    ctx.register_system_prompt_section("hermes-tern.pull-requests", PROMPT)
+    ctx.register_system_prompt_section("glide.pull-requests", PROMPT)
     ctx.register_rpc(LINKED_METHOD, linked)

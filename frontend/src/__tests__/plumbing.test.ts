@@ -142,7 +142,7 @@ describe('readLaunchEnv', () => {
           restored: true,
           resume: ' 20260101_abc ',
           session_cwd: ' /work/tree ',
-          session_file: '/tmp/hermes-tern-session-1.json',
+          session_file: '/tmp/glide-session-1.json',
           tool_progress: 'verbose'
         }),
         HOME: '/home/me',
@@ -164,7 +164,7 @@ describe('readLaunchEnv', () => {
       restored: true,
       resume: '20260101_abc',
       sessionCwd: '/work/tree',
-      sessionFile: '/tmp/hermes-tern-session-1.json',
+      sessionFile: '/tmp/glide-session-1.json',
       toolProgress: 'verbose'
     })
     expect(Object.isFrozen(env)).toBe(true)

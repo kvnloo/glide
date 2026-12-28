@@ -1,10 +1,10 @@
-"""The plugin's own data folder, ``<HERMES_HOME>/plugin-data/hermes-tern/`` (Hermes' ``plugin_data_dir``)."""
+"""The plugin's own data folder, ``<HERMES_HOME>/plugin-data/glide/`` (Hermes' ``plugin_data_dir``)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-PLUGIN = "hermes-tern"
+PLUGIN = "glide"
 
 
 def folder(name: str) -> Path:

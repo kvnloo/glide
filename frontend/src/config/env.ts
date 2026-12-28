@@ -1,4 +1,4 @@
-// The launch, read in one place: `hermes tern` passes the pane what it was started with (a session to
+// The launch, read in one place: `hermes glide` passes the pane what it was started with (a session to
 // resume, a first prompt, an image, a folder) as one JSON object in HERMES_TERN_LAUNCH, its
 // LaunchSpec (backend/launch/launcher.py), and nothing changes it while the pane runs. Read once, its
 // fields are plain fields.
@@ -11,7 +11,7 @@ import * as z from 'zod/mini'
 import { type HermesCommand, hermesCommand } from '../hermes/connect.js'
 import { parseJson } from '../wire/json.js'
 
-/** The variable `hermes tern` passes its LaunchSpec in. */
+/** The variable `hermes glide` passes its LaunchSpec in. */
 export const LAUNCH_ENV = 'HERMES_TERN_LAUNCH'
 
 const text = z.catch(z.string(), '')
@@ -33,7 +33,7 @@ const launchSpec = z.object({
 
 /** What the launcher said at startup. Every string is '' when the launch does not set it. */
 export interface LaunchEnv {
-  /** How to run this Hermes (the gateway attach, a sidebar); undefined outside `hermes tern`. */
+  /** How to run this Hermes (the gateway attach, a sidebar); undefined outside `hermes glide`. */
   readonly hermes: HermesCommand | undefined
   /** Where the shown session's id goes, for the launcher's quit summary ('' for none). */
   readonly sessionFile: string
@@ -43,7 +43,7 @@ export interface LaunchEnv {
   readonly toolProgress: string
   /** Trimmed: the session to resume first ('' starts a new one). */
   readonly resume: string
-  /** Trimmed: `hermes tern -q …`, the first prompt. */
+  /** Trimmed: `hermes glide -q …`, the first prompt. */
   readonly query: string
   /** Trimmed: `--image`, attached to the first session. */
   readonly image: string
@@ -57,7 +57,7 @@ export interface LaunchEnv {
   readonly eventLog: string
   /** TERN_PANE: the Tern pane this runs in, whose conversation the plugin keeps ('' outside Tern). */
   readonly pane: string
-  /** Where `hermes tern` started, before a resume moved to the session's folder; else `cwd`. */
+  /** Where `hermes glide` started, before a resume moved to the session's folder; else `cwd`. */
   readonly paneCwd: string
   /** The launcher resumes the pane's conversation after its program died. */
   readonly restored: boolean

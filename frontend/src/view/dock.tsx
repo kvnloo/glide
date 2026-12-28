@@ -4,7 +4,7 @@
 // What it shows is data (DockContext, view/dockModel.ts builds it); what its
 // buttons do is DockActions, bound once.
 
-import type { EditEvent, JSX, SendEvent, Tone } from '@stencil-hq/tern'
+import type { EditEvent, ImageProps, JSX, SendEvent, Tone } from '@stencil-hq/tern'
 
 import type { Pill } from '../chrome/hud.js'
 import type { Reconnecting } from '../chrome/reconnect.js'
@@ -33,6 +33,8 @@ export interface DockContext {
   /** What holds the session: the working row's state. */
   readonly activity: DockActivity
   readonly composer: DockComposer
+  /** The agent's presence, first in the composer's line; none on a Tern without images. */
+  readonly orb?: ImageProps | undefined
   /** The model and reasoning effort on the composer's bar. */
   readonly route: DockRoute
   /** The lines and pills between the queue and the composer. */
@@ -502,6 +504,7 @@ function composerNode(cx: DockContext, on: DockActions): JSX.Element {
         {attachments.map((a, i) => imageChip(a, i, on.onRemoveAttachment))}
       </row>
       <row align="start" gap="sm" key="line" role="omp.composer.line">
+        {cx.orb ? <image key="orb" role="hermes.agent.orb" {...cx.orb} /> : null}
         <editor
           key="input"
           {...optional('anchor', draft.anchor)}

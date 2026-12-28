@@ -11,6 +11,7 @@ import type { GatewayClient } from '@hermes/shared/gateway-client'
 
 import logo from '../../assets/logo.png'
 import type { Agents } from '../agents/store.js'
+import { Orb, orbState } from '../chrome/orb.js'
 import type { Sidebar } from '../chrome/sidebar.js'
 import { sessionHost } from '../commands/host.js'
 import type { SessionHost } from '../commands/session.js'
@@ -30,6 +31,7 @@ import type { Cron } from '../processes/cron.js'
 import type { Processes } from '../processes/store.js'
 import type { Automation } from '../session/automation.js'
 import { applyEffort } from '../session/effort.js'
+import { fastTier } from '../session/fast.js'
 import { forgetPane } from '../session/pane.js'
 import type { SessionState } from '../session/state.js'
 import { fileSettings, type SettingsSource, type ThemeMode } from '../settings.js'
@@ -73,6 +75,8 @@ export class App implements ChatPorts {
   /** What the user starts and the stores call back into, bound once. */
   readonly #act: AppActions
   #surface!: SurfaceHost
+  /** The agent's presence in the composer; none on a Tern without blobs. */
+  #orb: Orb | undefined
   /** What each frame draws from (app/frame.ts); set once run() opened the surface. */
   #view: FrameCx | undefined
 
@@ -118,6 +122,7 @@ export class App implements ChatPorts {
       actions: this.#act.dock,
       aside: () => this.#tern.caps.features.includes('aside'),
       copies: this.#act,
+      orb: () => this.#orb?.props(),
       surface: this.#surface,
       trayEnabled: () => this.#tern.caps.features.includes('tray')
     }
@@ -127,6 +132,7 @@ export class App implements ChatPorts {
 
     if (this.#tern.caps.features.includes('blobs')) {
       s.welcome.logo = this.#tern.blob(logo, 'image/png')
+      this.#orb = new Orb(this.#tern, this.#surface)
     }
 
     this.transcript.push({ id: entryId('welcome'), kind: 'welcome' })
@@ -160,7 +166,10 @@ export class App implements ChatPorts {
     void runInput(this.#tern, {
       after: () => this.changed(),
       onError: error => this.transcript.notice(`Input failed: ${errorText(error)}`, 'error'),
-      onEvent: event => onTernEvent(event, this.#act.events),
+      onEvent: event => {
+        this.#orb?.onEvent(event)
+        onTernEvent(event, this.#act.events)
+      },
       onKey: key => onKey(key, this.#act.keys, this.overlays.at(-1))
     }).then(() => this.#end())
 
@@ -187,28 +196,30 @@ export class App implements ChatPorts {
   dispose() {
     this.#renders.dispose()
     this.#act.dispose()
+    this.#orb?.dispose()
     disposeStores(this.stores)
   }
 
-  /** One frame of the whole view, once run() opened the surface, and the run status it shows. */
+  /** The run status, and one frame of the whole view that shows it, once run() opened the surface. */
   #frame() {
     if (this.#view) {
-      drawFrame(this.#view)
       this.#reportStatus()
+      drawFrame(this.#view)
     }
   }
 
-  /** Tells Tern whether the session works, waits on the user, finished or failed (OSC 7501). */
+  /** Tells Tern (OSC 7501) and the orb whether the session works, waits on the user, finished or failed. */
   #reportStatus() {
     const s = this.stores
     const last = this.transcript.entries.findLast(e => e.kind === 'turn')
 
-    s.programStatus.sync({
+    const status = s.programStatus.sync({
       lastTurn: last?.end,
       sid: this.session.ref.live,
       waiting: s.sheets.waiting(),
       working: Boolean(s.activity.busy || s.activity.compacting)
     })
+    this.#orb?.update(orbState(status, last), fastTier(this.session.info) === 'ultrafast')
   }
 
   open(overlay: Overlay) {
@@ -267,7 +278,7 @@ export class App implements ChatPorts {
     return openHelp(this)
   }
 
-  /** The user quits (Ctrl+C twice, Ctrl+D, /quit): a later `hermes tern` in this pane starts a new session. */
+  /** The user quits (Ctrl+C twice, Ctrl+D, /quit): a later `hermes glide` in this pane starts a new session. */
   quit(code = 0) {
     forgetPane(this.#launch)
     forgetPrList(this.#launch.pane)
@@ -276,7 +287,7 @@ export class App implements ChatPorts {
 
   /**
    * The app ends. Input that stops on its own (the pane closed, a signal) ends it here and keeps the
-   * pane's session, which `hermes tern` resumes if it starts again in the pane.
+   * pane's session, which `hermes glide` resumes if it starts again in the pane.
    */
   #end(code = 0) {
     this.#done.resolve(code)

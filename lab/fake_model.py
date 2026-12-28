@@ -1,4 +1,4 @@
-"""A loopback OpenAI-compatible model for driving `hermes tern` without credentials.
+"""A loopback OpenAI-compatible model for driving `hermes glide` without credentials.
 
     python lab/fake_model.py --home DIR [--port N]
 
@@ -72,7 +72,7 @@ REPLY = """Here is **markdown** from the fake model.
 - another one
 
 ```python
-print("hello from hermes tern")
+print("hello from hermes glide")
 ```
 """
 
@@ -121,13 +121,13 @@ WORK = [
     ("The spec lists milestones. Let me check the frontend tests and run a slower step.",
      None,
      [("terminal", {"command": "sleep 3 && ls frontend/src | head -20"}),
-      ("write_file", {"path": "/tmp/hermes-tern-lab-note-{n}.md", "content": "lab note\n"})]),
+      ("write_file", {"path": "/tmp/glide-lab-note-{n}.md", "content": "lab note\n"})]),
     ("**Summarizing**\n\nI have enough to answer now: the plugin, the lab and the spec.",
      """Here is what I found.
 
 ## The plugin
 
-`hermes tern` is a **Tern-native** frontend for Hermes. It lives in `frontend/` and ships as a
+`hermes glide` is a **Tern-native** frontend for Hermes. It lives in `frontend/` and ships as a
 committed bundle.
 
 - The lab drives it with a fake model.
@@ -141,7 +141,7 @@ committed bundle.
      []),
 ]
 
-SCRIPT = """cat > /tmp/hermes-tern-lab.sh <<'EOF'
+SCRIPT = """cat > /tmp/glide-lab.sh <<'EOF'
 echo "== disk usage =="
 df -h / | tail -1
 echo "== biggest folders =="
@@ -149,7 +149,7 @@ ls -1 /usr | head -5
 echo "== numbers =="
 seq 1 120
 EOF
-sh /tmp/hermes-tern-lab.sh 2>&1 | cut -c1-120"""
+sh /tmp/glide-lab.sh 2>&1 | cut -c1-120"""
 
 TICKS = "for i in $(seq 1 {n}); do echo tick $i; sleep 1; done"
 
@@ -673,7 +673,7 @@ def write_home(home: Path, base_url: str) -> Path:
     home.mkdir(parents=True, exist_ok=True)
     plugins = home / "plugins"
     plugins.mkdir(exist_ok=True)
-    link = plugins / "hermes-tern"
+    link = plugins / "glide"
     if not link.exists():
         link.symlink_to(PLUGIN, target_is_directory=True)
     # JSON is YAML: no PyYAML needed here.
@@ -683,7 +683,7 @@ def write_home(home: Path, base_url: str) -> Path:
         # FAKE_MODEL_CLARIFY_TIMEOUT=20 lets a clarify card time out while you watch.
         "clarify": {"timeout": int(os.environ.get("FAKE_MODEL_CLARIFY_TIMEOUT") or 300)},
         "auxiliary": {"title_generation": {"enabled": False}},
-        "plugins": {"enabled": ["hermes-tern"], "disabled": []},
+        "plugins": {"enabled": ["glide"], "disabled": []},
         "telemetry": {"shared_metrics": {"enabled": False, "send": False, "offer_version": 2}},
         # A short tail, so /compress has something to summarize after a few turns.
         "compression": {"protect_last_n": 2, "protect_first_n": 0},

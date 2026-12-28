@@ -1,8 +1,9 @@
-<h1 align="center">hermes-tern</h1>
+<h1 align="center">glide</h1>
 
 <p align="center">
   <b><a href="https://github.com/NousResearch/hermes-agent">Hermes Agent</a>, drawn natively by <a href="https://stencil.so/tern">Tern</a>.</b><br>
-  The transcript, tool cards, approvals, subagents and pull requests are real Tern UI, not text in a terminal.
+  The transcript, tool cards, approvals, subagents and pull requests are real Tern UI, not text in a terminal.<br>
+  Built on <a href="https://github.com/alt-glitch/hermes-tern">alt-glitch/hermes-tern</a>.
 </p>
 
 <p align="center">
@@ -24,44 +25,45 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
-    <img alt="hermes tern: a chat beside a pull request docked at the pane's edge" src="docs/images/hero-light.png">
+    <img alt="hermes glide: a chat beside a pull request docked at the pane's edge" src="docs/images/hero-light.png">
   </picture>
 </p>
 
 ## Install
 
 ```sh
-hermes plugins install hermes-tern            # from the plugin catalog, once listed
-hermes plugins install alt-glitch/hermes-tern # or from GitHub
+hermes plugins install kvnloo/glide --ref COMMIT  # a commit of the `staging` branch
 ```
+
+`staging` is Glide. `main` mirrors [`alt-glitch/hermes-tern`](https://github.com/alt-glitch/hermes-tern), which Glide is built on.
 
 You need a Hermes Agent newer than the 0.23.0 release (run `hermes update`) and [Tern](https://stencil.so/tern). The plugin is built and tested on Tern 0.9.41. When the pane connects, it checks what the gateway supports. On a Hermes that is too old it opens no session and says to run `hermes update`.
 
 Then, in a Tern pane:
 
 ```sh
-hermes tern        # the chat, drawn by Tern
-hermes tern -c     # also: -r ID, -m MODEL, -q QUERY, --image PATH, -s SKILL, --yolo, … (`hermes tern -h`)
-hermes tern --new  # a new session, where the pane would resume its last one
+hermes glide        # the chat, drawn by Tern
+hermes glide -c     # also: -r ID, -m MODEL, -q QUERY, --image PATH, -s SKILL, --yolo, … (`hermes glide -h`)
+hermes glide --new  # a new session, where the pane would resume its last one
 ```
 
-A pane remembers its conversation. If `hermes tern` dies in a pane (a crash, a kill, or a restart of Tern's session daemon), the next `hermes tern` in that pane resumes the conversation and says so. It does this only when you give no session flag, the shell is in the same folder (or the session's folder), and no other live pane shows that conversation. If you quit (Ctrl+D, Ctrl+C twice or `/quit`), the next `hermes tern` starts a new session.
+A pane remembers its conversation. If `hermes glide` dies in a pane (a crash, a kill, or a restart of Tern's session daemon), the next `hermes glide` in that pane resumes the conversation and says so. It does this only when you give no session flag, the shell is in the same folder (or the session's folder), and no other live pane shows that conversation. If you quit (Ctrl+D, Ctrl+C twice or `/quit`), the next `hermes glide` starts a new session.
 
 > [!TIP]
-> To open Hermes in Tern's agent pane, set `agent_command` in Tern's settings to `hermes tern`.
+> To open Hermes in Tern's agent pane, set `agent_command` in Tern's settings to `hermes glide`.
 
-`hermes tern` describes the chat to Tern over the Tern Surface Protocol (TSP). Tern then draws it with its own components: Markdown, folds, diffs, sheets, asides and keys. If no TSP answer comes back, `hermes tern` says so and exits. This happens outside Tern, and inside tmux, screen or zellij. Use `hermes chat` there.
+`hermes glide` describes the chat to Tern over the Tern Surface Protocol (TSP). Tern then draws it with its own components: Markdown, folds, diffs, sheets, asides and keys. If no TSP answer comes back, `hermes glide` says so and exits. This happens outside Tern, and inside tmux, screen or zellij. Use `hermes chat` there.
 
 ### What the plugin adds
 
 | | |
 | --- | --- |
-| `hermes tern` | The chat in this plugin's Tern frontend. It runs in a Tern pane only |
+| `hermes glide` | The chat in this plugin's Tern frontend. It runs in a Tern pane only |
 | `link_pull_request`, `unlink_pull_request`, `list_pull_requests`, `write_review_guide` | Tools: the PRs a conversation works on, shown above the composer, and a review guide for one of them |
 | Plugin RPC methods (`ctx.register_rpc`) | The pane's own calls to the plugin: which session it shows, a conversation's linked PRs, a chart's rules, a check of a reply's figures |
 | Per-session environment (`ctx.register_session_env`) | The agent's shell commands run with the chat's `TERN_PANE`, so `tern open` works beside the chat |
 | `tern_charts` auxiliary task | Writes the rules behind a background process's live chart (`auxiliary.tern_charts` picks its model) |
-| System prompt sections | Tell the agent to link the PRs it opens, and (only in a session `hermes tern` started) what Tern draws in a reply |
+| System prompt sections | Tell the agent to link the PRs it opens, and (only in a session `hermes glide` started) what Tern draws in a reply |
 
 ## The chat
 
@@ -86,6 +88,10 @@ A turn shows what the agent does while it works: its reasoning, short notes, and
   </tr>
 </table>
 
+### The orb
+
+The dot figure at the start of the composer shows what the agent is doing: resting, thinking, using tools, writing, waiting for your answer (a gold ring) or failed (a red ring). On the ultrafast tier it moves twice as fast. It is still when nothing runs, and under Reduce Motion.
+
 ### Keys and commands
 
 | Key | Does |
@@ -106,6 +112,8 @@ With more than two prompts queued, the next prompt stays visible. Click **more q
 | --- | --- |
 | `/model`, `/effort` | Pick the model and the reasoning effort (also the chips on the composer) |
 | `/sessions` | Search and resume a session from this project, or from any folder. <kbd>→</kbd> browses the selected conversation; <kbd>Alt</kbd>+<kbd>C</kbd> copies its id |
+| `/rewind` | Your earlier prompts as a timeline: <kbd>Enter</kbd> goes back to one and puts it in the composer, <kbd>B</kbd> branches from it instead |
+| `/undo [N]` | Remove the last prompt and its reply, or the last N |
 | `/ps` | Background processes and cron jobs |
 | `/agents` | Subagents |
 | `/changes` | The working tree's diff |
@@ -117,7 +125,7 @@ With more than two prompts queued, the next prompt stays visible. Click **more q
 Tern draws more than Markdown in a reply: ```` ```mermaid ```` diagrams (through merman, the Rust
 port of Mermaid, so 35 kinds from flowcharts to Wardley maps), ```` ```svg ```` figures in the
 theme's colors, TeX math, 3D fences (` ```stl `, ` ```obj `), callouts and links to files at a line.
-The plugin tells the agent so in sessions `hermes tern` started, and a line `MEDIA:/path` in a reply
+The plugin tells the agent so in sessions `hermes glide` started, and a line `MEDIA:/path` in a reply
 shows that file (an image, PDF, video, audio or 3D model) in Tern's viewer.
 
 After a turn, the plugin checks the reply's diagrams with merman and its svg figures against Tern's
@@ -144,11 +152,11 @@ The agent can run a command in the background (`terminal(background=true)`). Suc
 | A `process_manage` wait or poll | The process's tile, in view while the agent waits |
 | The Background sheet (`/ps`, <kbd>Alt</kbd>+<kbd>J</kbd>) | The whole chart, above the output |
 
-Goals that the command states draw as dashed lines. The plugin keeps each process's rules in `$HERMES_HOME/plugin-data/hermes-tern/charts/`. So another pane on the session, or a resumed session, charts the process without a new model call.
+Goals that the command states draw as dashed lines. The plugin keeps each process's rules in `$HERMES_HOME/plugin-data/glide/charts/`. So another pane on the session, or a resumed session, charts the process without a new model call.
 
 - **Model:** `auxiliary.tern_charts` in `config.yaml` (or Hermes' model picker) chooses the model. Use a cheap one.
 - **Secrets:** Hermes redacts secrets in the samples before they leave.
-- **Turn charts off:** set `"jobCharts": false` in `$HERMES_HOME/hermes-tern/settings.json`.
+- **Turn charts off:** set `"jobCharts": false` in `$HERMES_HOME/glide/settings.json`.
 
 ## Pull requests
 
@@ -168,14 +176,14 @@ Ask the agent to guide you through a PR ("walk me through #22") and it reads the
 
 <p align="center"><img alt="The chat after asking for a guide, beside the prs block on the Guide tab of NousResearch/hermes-agent#153155: a summary and three numbered stops with notes, files and questions" src="docs/images/prs-guide.png" width="760"></p>
 
-The pane keeps its linked PRs and their guides in `$HERMES_HOME/plugin-data/hermes-tern/panes/<pane>.prs.json`, which the plugin reads (the format is in the plugin's README), and removes the file when you quit.
+The pane keeps its linked PRs and their guides in `$HERMES_HOME/plugin-data/glide/panes/<pane>.prs.json`, which the plugin reads (the format is in the plugin's README), and removes the file when you quit.
 
-The links and guides themselves are kept for each conversation in `$HERMES_HOME/plugin-data/hermes-tern/pull-requests.json`, so they survive compression and resume.
+The links and guides themselves are kept for each conversation in `$HERMES_HOME/plugin-data/glide/pull-requests.json`, so they survive compression and resume.
 
 The agent may link PRs from github.com, and from a GitHub Enterprise Server only when you list its host, because a link's host comes from the agent:
 
 ```sh
-hermes config set plugins.entries.hermes-tern.settings.enterprise_hosts '["github.mycompany.com"]'
+hermes config set plugins.entries.glide.settings.enterprise_hosts '["github.mycompany.com"]'
 ```
 
 The `prs` plugin shows github.com PRs only.
@@ -188,9 +196,9 @@ This section lists what the plugin does beyond drawing the chat, so you can deci
 | --- | --- |
 | **Network** | None for pull requests: the plugin never calls GitHub (Tern's `prs` plugin does, through `gh`). The job charts send the command and samples of a background process's output to your own auxiliary model (`auxiliary.tern_charts`), once per process, after Hermes redacts them. The first figure check downloads the `merman` package (version 0.8.0) from your Python package index through Hermes' `uv`; later checks use uv's cache. Nothing else. **No telemetry.** |
 | **Commands** | The agent's shell commands get the chat's Tern pane variables (`TERN_PANE` and the window's) in their environment, through Hermes' per-session environment, in sessions that a Tern pane shows. The command itself is not changed: the approval sheet shows exactly what runs. `!cmd` and `{!cmd}` in the composer run through Hermes' own `shell.exec`, so its dangerous-command refusal applies. They run only when you type them: a pasted `{!cmd}` never runs. The composer's `/` commands are Hermes' own. |
-| **Processes** | `hermes tern` runs the frontend with Node, and the frontend runs `hermes gateway attach` each time it connects. A pasted image is read with `osascript` on macOS and with `hermes clipboard image` elsewhere. Opening the sidebar, a file or the pull requests beside the chat runs Tern's own `tern` CLI (`tern plugin list` checks for the `prs` plugin first). With `-w`, Hermes' own worktree functions run `git` in the repository. After a reply that has a mermaid or svg figure, the gateway runs `figure_check.py` in a `uv` subprocess, one at a time, with the figure's text on its standard input. |
+| **Processes** | `hermes glide` runs the frontend with Node, and the frontend runs `hermes gateway attach` each time it connects. A pasted image is read with `osascript` on macOS and with `hermes clipboard image` elsewhere. Opening the sidebar, a file or the pull requests beside the chat runs Tern's own `tern` CLI (`tern plugin list` checks for the `prs` plugin first). With `-w`, Hermes' own worktree functions run `git` in the repository. After a reply that has a mermaid or svg figure, the gateway runs `figure_check.py` in a `uv` subprocess, one at a time, with the figure's text on its standard input. |
 | **Reads outside its data** | Hermes' session database, read-only, from the plugin's Python half through Hermes' own `hermes_state` API: a conversation's compression lineage, its subagents' parents and the session a pane resumes. The frontend opens no Hermes file: sessions, transcripts and subagents come from the gateway. The output of the session's background processes, and the log files that their commands write to (for charts). The files you open from the chat. |
-| **Stored data** | `$HERMES_HOME/plugin-data/hermes-tern/`: linked pull requests (and each pane's list of them for the `prs` plugin), the conversation each Tern pane last showed (to resume it after a crash) and chart rules. Which pane shows which session (with its Tern variables) is kept in the gateway's memory only. `$HERMES_HOME/hermes-tern/settings.json`: the theme and chart settings. While a chat runs, a temporary file holds the id of the session the pane shows; `hermes tern` reads it when the chat ends and deletes it. |
+| **Stored data** | `$HERMES_HOME/plugin-data/glide/`: linked pull requests (and each pane's list of them for the `prs` plugin), the conversation each Tern pane last showed (to resume it after a crash) and chart rules. Which pane shows which session (with its Tern variables) is kept in the gateway's memory only. `$HERMES_HOME/glide/settings.json`: the theme and chart settings. While a chat runs, a temporary file holds the id of the session the pane shows; `hermes glide` reads it when the chat ends and deletes it. |
 
 ## How it works
 
@@ -202,20 +210,20 @@ flowchart LR
   F <-->|JSON-RPC| G[Hermes gateway<br/>shared by the profile]
   subgraph Hermes
     G --> A[agent + tools]
-    P[hermes-tern plugin<br/>backend/gateway/] -.session env, RPC, tools.-> G
+    P[glide plugin<br/>backend/gateway/] -.session env, RPC, tools.-> G
   end
   A -->|shell commands, with<br/>the pane's TERN_PANE| T
 ```
 
-The Python half lives in `backend/`, one folder per process that runs it: `launch/` is `hermes tern` in your shell, `gateway/` is what Hermes' gateway loads, and `shared/` holds the reads both need. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) maps it.
+The Python half lives in `backend/`, one folder per process that runs it: `launch/` is `hermes glide` in your shell, `gateway/` is what Hermes' gateway loads, and `shared/` holds the reads both need. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) maps it.
 
-- **`backend/launch/launcher.py`** is `hermes tern`. It parses its own flags, picks the session (`-r`, `-c`, or the pane's own), and runs `node frontend/dist/entry.js` with one `LaunchSpec`, as JSON in `HERMES_TERN_LAUNCH`: the session, the first prompt, the launch flags as `session.create` fields, the shell's variables for the session (Hermes' own `shell_client_env()`), and the command that runs this Hermes (Hermes' own `hermes_command()`, so the same install and profile). On exit code 75 (no TSP) it says that the terminal is not a Tern pane, and exits. In a Tern pane whose last chat died, **`panes.py`** picks that pane's conversation: the frontend records each pane's conversation in `$HERMES_HOME/plugin-data/hermes-tern/panes/<TERN_PANE>.json`, because Tern's daemon restarts only omp after a crash. Around the frontend it calls Hermes' published launcher functions: `-w`/`--worktree` makes the session's worktree before the chat and settles it after (`hermes_cli.session_worktree`), and a quit prints Hermes' "Resume this session with" lines (`print_exit_summary`). The frontend writes the session it shows to the spec's `session_file`, so the launcher knows which session the pane ended on. A Hermes without these functions gets one line: run `hermes update`.
-- **`frontend/`** is the TSP frontend: a TypeScript app on [`@stencil-hq/tern`](https://www.npmjs.com/package/@stencil-hq/tern). It attaches to the profile's shared Hermes gateway with `hermes gateway attach --json` and talks to it (`hermes-gateway-v1`) through Hermes' shared Node client, `@hermes/shared/gateway-client`. `frontend/dist/entry.js` is committed, so an install needs no build step. CI builds it on `main` after each merge (`.github/workflows/bundle.yml`); pull requests carry source only. [`frontend/README.md`](frontend/README.md) maps its modules.
+- **`backend/launch/launcher.py`** is `hermes glide`. It parses its own flags, picks the session (`-r`, `-c`, or the pane's own), and runs `node frontend/dist/entry.js` with one `LaunchSpec`, as JSON in `HERMES_TERN_LAUNCH`: the session, the first prompt, the launch flags as `session.create` fields, the shell's variables for the session (Hermes' own `shell_client_env()`), and the command that runs this Hermes (Hermes' own `hermes_command()`, so the same install and profile). On exit code 75 (no TSP) it says that the terminal is not a Tern pane, and exits. In a Tern pane whose last chat died, **`panes.py`** picks that pane's conversation: the frontend records each pane's conversation in `$HERMES_HOME/plugin-data/glide/panes/<TERN_PANE>.json`, because Tern's daemon restarts only omp after a crash. Around the frontend it calls Hermes' published launcher functions: `-w`/`--worktree` makes the session's worktree before the chat and settles it after (`hermes_cli.session_worktree`), and a quit prints Hermes' "Resume this session with" lines (`print_exit_summary`). The frontend writes the session it shows to the spec's `session_file`, so the launcher knows which session the pane ended on. A Hermes without these functions gets one line: run `hermes update`.
+- **`frontend/`** is the TSP frontend: a TypeScript app on [`@stencil-hq/tern`](https://www.npmjs.com/package/@stencil-hq/tern). It attaches to the profile's shared Hermes gateway with `hermes gateway attach --json` and talks to it (`hermes-gateway-v1`) through Hermes' shared Node client, `@hermes/shared/gateway-client`. `frontend/dist/entry.js` is committed, so an install needs no build step. On `staging`, rebuild it with `bun run bundle` and commit it with the change. [`frontend/README.md`](frontend/README.md) maps its modules.
 - **What the frontend reads.** Everything about sessions comes from the gateway: the session picker from `session.list` (a page of 200 at a time, the current folder and the search text filtered by the gateway), its preview and the compaction markers from `session.transcript`, subagent rows from the `subagent.*` events, and a subagent's transcript from `session.transcript` with `subagent_id`. The connect card is the gateway's own (`connection.request`). The frontend opens none of Hermes' files. At each connect it reads `runtime.describe` and needs the capabilities `plugin-rpc-v1`, `session-client-v1`, `session-list-picker-v1`, `session-list-cursor-v1` and `session-transcript-v1`.
 - **`backend/gateway/tern_env.py`** is needed because the agent's tools run in that shared gateway, not in the chat's pane. It registers the pane's `TERN_PANE` and window variables with Hermes' `ctx.register_session_env`: Hermes asks for them each time it starts a shell command for a session (in the foreground, in the background, and from a Python cell), and a subagent gets its parent conversation's pane. **`viewers.py`** knows which pane shows which session: each pane tells it over plugin RPC (`viewer.set` when it shows a session, also after a reconnect, and `viewer.clear` when it stops). The command is not changed, so the model, the approval sheet and the shell see the same text. So plain `tern open`, `tern split` and the rest of Tern's CLI act beside the chat. [`docs/tern-blocks.md`](docs/tern-blocks.md) is a short guide to scripting blocks that way: split, run, capture, wait and close.
-- **`pull_requests.py`** holds the link tools and `write_review_guide` and serves `plugin.hermes-tern.pull_requests.linked`, which the pane reads its list from. When a link tool changes the list (also from a subagent), it sends the pane the event `pull_requests.changed`. **`backend/shared/sessions.py`** is the one module that reads Hermes' session database, through `hermes_state`.
-- **`render_hints.py`** registers the prompt section that says what Tern draws. Only a session the frontend created gets it: the frontend names itself on `session.create`, and Hermes gives that name to prompt sections. **`figure_check.py`** serves `plugin.hermes-tern.figures.check`. The first pane to ask about a reply gets the check; the result comes back to the session as the plugin event `figures.checked`.
-- **`charts.py`** serves the plugin RPC method `plugin.hermes-tern.charts.author`. The frontend calls it on its gateway connection when it wants a background process's chart rules. The Python half redacts the samples, asks the auxiliary model (task `tern_charts`, through `ctx.llm`) for one JSON answer, and sends the answer back to the session as a plugin event. The frontend validates the rules and runs them (`frontend/src/processes/widgets/`, ported from omp's job widgets). It uses Node's linear-time regex engine, so no rule can stall the chat.
+- **`pull_requests.py`** holds the link tools and `write_review_guide` and serves `plugin.glide.pull_requests.linked`, which the pane reads its list from. When a link tool changes the list (also from a subagent), it sends the pane the event `pull_requests.changed`. **`backend/shared/sessions.py`** is the one module that reads Hermes' session database, through `hermes_state`.
+- **`render_hints.py`** registers the prompt section that says what Tern draws. Only a session the frontend created gets it: the frontend names itself on `session.create`, and Hermes gives that name to prompt sections. **`figure_check.py`** serves `plugin.glide.figures.check`. The first pane to ask about a reply gets the check; the result comes back to the session as the plugin event `figures.checked`.
+- **`charts.py`** serves the plugin RPC method `plugin.glide.charts.author`. The frontend calls it on its gateway connection when it wants a background process's chart rules. The Python half redacts the samples, asks the auxiliary model (task `tern_charts`, through `ctx.llm`) for one JSON answer, and sends the answer back to the session as a plugin event. The frontend validates the rules and runs them (`frontend/src/processes/widgets/`, ported from omp's job widgets). It uses Node's linear-time regex engine, so no rule can stall the chat.
 
 > [!NOTE]
 > **Compatibility.** The bundle inlines `@hermes/shared` (`apps/shared`) from the Hermes commit in `frontend/hermes-src.lock`: the gateway client, its types and skins. At run time it attaches with `hermes gateway attach --json` and speaks the gateway's public `hermes-gateway-v1` contract. `requires_hermes` cannot say which `main` build the plugin needs, because every build since the release reports 0.23.0. The capability check at connect does.
@@ -229,7 +237,7 @@ uv run --with pytest pytest -q                    # the Python side (no Hermes c
 cd frontend
 HERMES_SRC=~/path/to/hermes-agent bun run setup   # links .hermes-src, installs (bun)
 bun run check                                     # typecheck, tests, lint, size and strictness ratchets
-bun run bundle                                    # rebuilds dist/entry.js for local runs: do not commit it
+bun run bundle                                    # rebuilds dist/entry.js: commit it with the change
 ```
 
 <details>
@@ -244,6 +252,8 @@ Pair the fake model with a headless Tern (`tern serve --control PORT`, then `ter
 </details>
 
 ## Credits
+
+Glide is built on [`alt-glitch/hermes-tern`](https://github.com/alt-glitch/hermes-tern). The orb is [thinking-orbs](https://github.com/kvnloo/thinking-orbs) by Jakub Antalik (MIT).
 
 The frontend began as [can1357](https://github.com/can1357)'s `ui-tsp` (`can1357/hermes-agent@tern-frontend`). It keeps omp's chat roles (`omp.session`, …), which Tern's chat styles, tool folding and Carly integration are written against. Some UI patterns come from [T3 Code](https://github.com/pingdotgg/t3code).
 

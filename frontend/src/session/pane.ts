@@ -1,4 +1,4 @@
-// The conversation this Tern pane shows, kept where `hermes tern` reads it when it starts again in
+// The conversation this Tern pane shows, kept where `hermes glide` reads it when it starts again in
 // the same pane (panes.py): after a crash, a kill or Tern's daemon restarting, the launcher resumes
 // it. Written on every adopt (new, resume, reattach), removed when the user quits; a program that
 // dies leaves it behind with a dead pid, which is what the launcher looks for.
@@ -39,7 +39,7 @@ export function markPane(launch: Pick<LaunchEnv, 'pane' | 'paneCwd'>, sid: Durab
 
 /**
  * Writes `sid` to the launcher's session file (`{session_id}`, the shape Hermes' own launcher reads):
- * after the frontend exits, `hermes tern` prints its summary and hands its `-w` tree to that session.
+ * after the frontend exits, `hermes glide` prints its summary and hands its `-w` tree to that session.
  * The pane file cannot serve: a quit removes it.
  */
 export function writeSessionFile(launch: Pick<LaunchEnv, 'sessionFile'>, sid: DurableSessionId) {
@@ -54,7 +54,7 @@ export function writeSessionFile(launch: Pick<LaunchEnv, 'sessionFile'>, sid: Du
   }
 }
 
-/** The user quit: a later `hermes tern` in this pane starts a new session. */
+/** The user quit: a later `hermes glide` in this pane starts a new session. */
 export function forgetPane(launch: Pick<LaunchEnv, 'pane'>, dir = dataDir()) {
   if (!launch.pane) {
     return

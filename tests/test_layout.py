@@ -1,7 +1,7 @@
 """The Python half's layout (docs/ARCHITECTURE.md): every module lives under ``backend/`` in the
 folder of the process that runs it, and a folder imports only what its row below allows.
 
-- ``backend/launch/``: ``hermes tern``, in the user's shell, before and after the frontend.
+- ``backend/launch/``: ``hermes glide``, in the user's shell, before and after the frontend.
 - ``backend/gateway/``: what Hermes' gateway loads: tools, plugin RPC, prompt sections, session env.
 - ``backend/shared/``: reads both sides need (the session database, the plugin data folder, pids).
 

@@ -2,7 +2,7 @@
 // role `omp.session` (so Tern's chat styles apply) with this frontend's stylesheet (view/styles.ts,
 // which the pane hands in), and the caret sent only when it moves.
 
-import type { Renderable, RevealAt, ScrollTo, Session, Surface } from '@stencil-hq/tern'
+import type { Op, Renderable, RevealAt, ScrollTo, Session, Surface } from '@stencil-hq/tern'
 
 import { installFastReconcile } from './fastReconcile.js'
 
@@ -21,12 +21,23 @@ export class SurfaceHost {
   constructor(tern: Session, title: string, styles: string) {
     installFastReconcile()
     this.#surface = tern.open({ id: 'hermes', mode: 'inline', role: 'omp.session', title })
-    this.#surface.stylesheet('hermes-tern', styles)
+    this.#surface.stylesheet('glide', styles)
   }
 
   /** Whether Tern dropped the surface or it was closed: it draws nothing more. */
   get closed(): boolean {
     return this.#surface.closed
+  }
+
+  /** Tern has not taken the last frames yet: an animation skips a step rather than queue it. */
+  get blocked(): boolean {
+    return this.#surface.blocked
+  }
+
+  /** Changes one drawn node's props in place, with no render (an animation's frame). */
+  set(id: string, props: Record<string, string>) {
+    const ops: readonly Op[] = [['set', id, props]]
+    this.#surface.send(ops)
   }
 
   render(view: Renderable) {

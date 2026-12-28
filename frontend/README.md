@@ -1,6 +1,6 @@
-# hermes-tern frontend
+# glide frontend
 
-The chat UI that `hermes tern` runs. It describes the UI to [Tern](https://stencil.so/tern) over
+The chat UI that `hermes glide` runs. It describes the UI to [Tern](https://stencil.so/tern) over
 the Tern Surface Protocol (TSP) instead of painting terminal cells: the transcript, tool calls,
 thinking, the composer and every sheet are semantic nodes that the terminal lays out, draws and
 animates natively. It talks to the profile's shared Hermes gateway over its public JSON-RPC
@@ -9,10 +9,10 @@ files: sessions, transcripts, subagents and connect cards all come from the gate
 
 ## Running
 
-The plugin's `hermes tern` command (`../backend/launch/launcher.py`) runs `node dist/entry.js` with
+The plugin's `hermes glide` command (`../backend/launch/launcher.py`) runs `node dist/entry.js` with
 one LaunchSpec as JSON in `HERMES_TERN_LAUNCH` (`src/config/env.ts` reads it): the session to open,
 the first prompt, the launch flags as `session.create` fields, and the command that runs this Hermes. The frontend asks the terminal for
-TSP first. A terminal that does not answer makes it exit with code 75, and `hermes tern` says
+TSP first. A terminal that does not answer makes it exit with code 75, and `hermes glide` says
 that it needs a Tern pane. Otherwise it attaches to the profile's gateway with
 `hermes gateway attach --json` (`src/hermes/connect.ts`) and dials it with Hermes' shared Node
 client (`@hermes/shared/gateway-client`).

@@ -87,7 +87,7 @@ export function describeRpcError(error: unknown): string {
   const text = message ?? (typeof error === 'string' && error.trim() ? error : 'request failed')
 
   if (isVersionSkew(code, text)) {
-    return 'Tern and the Hermes backend are out of sync (different versions). Run `hermes update`, then start `hermes tern` again.'
+    return 'Tern and the Hermes backend are out of sync (different versions). Run `hermes update`, then start `hermes glide` again.'
   }
 
   for (const [match, say] of ROWS) {

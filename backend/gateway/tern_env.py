@@ -1,7 +1,7 @@
 """The chat's Tern pane in every command the agent runs, so plain ``tern open`` and ``tern split`` work.
 
 In ``hermes chat`` and the Ink TUI the agent runs in a process the pane started, so its shell
-inherits ``TERN_PANE`` and Tern's CLI finds the chat's block. ``hermes tern`` attaches to the
+inherits ``TERN_PANE`` and Tern's CLI finds the chat's block. ``hermes glide`` attaches to the
 profile's shared gateway instead, which no pane started (or another pane did): its commands would
 run without the chat's pane, and ``tern`` would act beside whatever block Tern has focused.
 
@@ -39,7 +39,7 @@ def _viewer_ids(session_id: str) -> list[str]:
 
 
 def pane_env(session_id: str) -> dict[str, Optional[str]]:
-    """The Tern variables of the live ``hermes tern`` pane showing ``session_id``'s conversation (a
+    """The Tern variables of the live ``hermes glide`` pane showing ``session_id``'s conversation (a
     variable that pane lacks is unset), else {}: the command keeps the gateway's own values."""
     if not session_id:
         return {}

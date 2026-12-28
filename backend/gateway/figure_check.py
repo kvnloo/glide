@@ -1,6 +1,6 @@
 """Checks the figures of a finished reply the way Tern will draw them.
 
-The frontend (frontend/src/figures.ts) calls the plugin RPC method ``plugin.hermes-tern.figures.check``
+The frontend (frontend/src/figures.ts) calls the plugin RPC method ``plugin.glide.figures.check``
 after a turn whose reply has a ```mermaid or ```svg fence::
 
     {"session_id": "...", "reply": "<hash of the reply>", "figures": [{"lang": "mermaid", "source": "..."}, ...]}
@@ -8,7 +8,7 @@ after a turn whose reply has a ```mermaid or ```svg fence::
 The first call for a reply answers ``{"claimed": true}``; a second pane showing the same session gets
 ``{"claimed": false}`` and stays quiet, so the agent is asked once. The check runs in a thread here (a
 first run downloads merman, and the gateway serves one connection's requests in order), and its result
-goes to the session's viewers as the event ``plugin.hermes-tern.figures.checked``: ``reply`` and
+goes to the session's viewers as the event ``plugin.glide.figures.checked``: ``reply`` and
 ``{"results": [{"ok": true} | {"ok": false, "error": "...", "line": 3}, ...]}`` in the request's order,
 or ``{"unavailable": "<why>"}`` when mermaid cannot be checked here.
 
@@ -208,7 +208,7 @@ def register(ctx) -> None:
             try:
                 ctx.emit_to_session(session_id, EVENT, {"reply": reply, **answer})
             except Exception:  # noqa: BLE001 - the session may be gone
-                logger.debug("hermes-tern: figure check for %s not delivered", session_id, exc_info=True)
+                logger.debug("glide: figure check for %s not delivered", session_id, exc_info=True)
 
         _executor().submit(contextvars.copy_context().run, run)
         return {"claimed": True}

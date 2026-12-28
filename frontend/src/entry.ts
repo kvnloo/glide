@@ -39,7 +39,7 @@ const app = watch ? new WatchApp(session, gw, watch, settings) : new App(session
 const faults = new FaultBudget()
 const fault = (err: unknown) => {
   if (!(app instanceof App) || isDeadStream(err) || !faults.take()) {
-    process.stderr.write(`hermes tern: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`)
+    process.stderr.write(`hermes glide: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}\n`)
     gw.kill('exit')
     process.exit(1)
   }

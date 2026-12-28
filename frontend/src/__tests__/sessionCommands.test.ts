@@ -38,6 +38,7 @@ function host(over: Partial<SessionHost> = {}, replies: Record<string, unknown> 
     open: vi.fn(async () => true),
     panel: vi.fn(),
     compressing: vi.fn(),
+    draft: vi.fn(),
     queued: 0,
     reload: vi.fn(async () => undefined),
     send: vi.fn(),

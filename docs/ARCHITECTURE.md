@@ -1,13 +1,13 @@
 # Architecture
 
-hermes-tern is a Hermes plugin with two halves: a TypeScript frontend that draws the chat in a Tern
+glide is a Hermes plugin with two halves: a TypeScript frontend that draws the chat in a Tern
 pane, and a Python backend that Hermes loads. The Python runs in two different processes, so it is
 split by process.
 
 ```
 __init__.py              register(ctx): the plugin's one entry point; wires everything below
 backend/
-  launch/                hermes tern, in the user's shell, before and after the frontend
+  launch/                hermes glide, in the user's shell, before and after the frontend
     launcher.py            flags, the session to open, LaunchSpec, runs node frontend/dist/entry.js
     panes.py               the pane's own conversation after its program died
   gateway/               loaded by Hermes' gateway, for every session it serves
@@ -19,7 +19,7 @@ backend/
     charts.py              a background process's chart rules, from the auxiliary model
   shared/                reads both processes need
     sessions.py            Hermes' session database (read-only, through hermes_state)
-    plugin_data.py         $HERMES_HOME/plugin-data/hermes-tern/
+    plugin_data.py         $HERMES_HOME/plugin-data/glide/
     processes.py           whether a pid runs, on every OS
 frontend/                the chat UI (frontend/README.md maps its modules)
 ```
@@ -27,7 +27,7 @@ frontend/                the chat UI (frontend/README.md maps its modules)
 ```mermaid
 flowchart LR
   subgraph Shell["your shell"]
-    L["backend/launch<br/>hermes tern"]
+    L["backend/launch<br/>hermes glide"]
   end
   subgraph Pane["Tern pane"]
     F["frontend/dist/entry.js"]
@@ -58,7 +58,7 @@ flowchart LR
 | Seam | Producer | Consumer | Contract |
 | --- | --- | --- | --- |
 | `HERMES_TERN_LAUNCH` | `backend/launch/launcher.py` `LaunchSpec` | `frontend/src/config/env.ts` `readLaunchEnv` | One JSON object, snake_case keys. A missing field or one of the wrong type reads as its empty value. |
-| Plugin RPC `plugin.hermes-tern.*` | `backend/gateway/*` `ctx.register_rpc` | the frontend's gateway client | `viewer.set`, `viewer.clear`, `viewer.shown`, `pull_requests.linked`, `figures.check`, `charts.author`. |
+| Plugin RPC `plugin.glide.*` | `backend/gateway/*` `ctx.register_rpc` | the frontend's gateway client | `viewer.set`, `viewer.clear`, `viewer.shown`, `pull_requests.linked`, `figures.check`, `charts.author`. |
 | Plugin events | `ctx.emit_to_session` | the frontend | `pull_requests.changed`, `figures.checked`, `charts.authored`. |
-| Pane files | the frontend | `backend/launch/panes.py` | `plugin-data/hermes-tern/panes/<TERN_PANE>.json`: the conversation a pane shows. |
+| Pane files | the frontend | `backend/launch/panes.py` | `plugin-data/glide/panes/<TERN_PANE>.json`: the conversation a pane shows. |
 | PR list files | the frontend | Tern's `prs` plugin | `panes/<pane>.prs.json`, in the format of `prs/README.md` in alt-glitch/tern-plugins. |

@@ -1,4 +1,4 @@
-"""``hermes tern [flags]``: tern's own launcher.
+"""``hermes glide [flags]``: tern's own launcher.
 
 It parses its flags, picks the session (``-r``, ``-c``, or the pane's own after a crash, ``panes.py``),
 and runs ``node frontend/dist/entry.js`` as a child with the terminal inherited. What the frontend
@@ -9,7 +9,7 @@ toolsets, skills, yolo, …) is the spec's ``create``: the fields of the gateway
 ``session.create``.
 
 When the terminal does not answer the Tern Surface Protocol handshake, the frontend exits
-:data:`NO_TSP_EXIT`. The launcher then says so and exits: ``hermes tern`` runs only in Tern.
+:data:`NO_TSP_EXIT`. The launcher then says so and exits: ``hermes glide`` runs only in Tern.
 
 Around the frontend it does what Hermes' own chat launcher does, through Hermes' published
 functions (:func:`hermes_api`): the ``-w`` worktree before and after, and the "resume with" summary
@@ -49,7 +49,7 @@ CONTINUE_SOURCES = ({"source": ["tui", "local"], "local_created_sources": ["tui"
 LAUNCH_ENV = "HERMES_TERN_LAUNCH"
 # Exit codes of a quit (`/quit`, Ctrl+C): the summary is printed and a dirty `-w` tree is asked about.
 QUIT_CODES = (0, 130)
-TOO_OLD = "hermes tern: this Hermes is older than hermes tern needs. Run `hermes update`."
+TOO_OLD = "hermes glide: this Hermes is older than hermes glide needs. Run `hermes update`."
 
 # Launch flags a shell can export instead of passing (as `hermes chat` reads them).
 ENV_FLAGS = {"yolo": "HERMES_YOLO_MODE", "ignore_rules": "HERMES_IGNORE_RULES", "accept_hooks": "HERMES_ACCEPT_HOOKS"}
@@ -158,13 +158,13 @@ def pick_session(args: argparse.Namespace) -> Optional[str]:
     if isinstance(named, str):
         found = resolve_session(named)
         if not found:
-            print(f"hermes tern: no session titled or with id {named!r}", file=sys.stderr)
+            print(f"hermes glide: no session titled or with id {named!r}", file=sys.stderr)
             sys.exit(1)
         return found
     if named:
         found = latest_session()
         if not found:
-            print("hermes tern: no previous session to continue; `hermes sessions list` shows them", file=sys.stderr)
+            print("hermes glide: no previous session to continue; `hermes sessions list` shows them", file=sys.stderr)
             sys.exit(1)
         return found
     return None
@@ -267,7 +267,7 @@ class LaunchSpec:
     cwd: str
     """The folder the frontend runs in: a resume has moved to the session's."""
     pane_cwd: str
-    """Where ``hermes tern`` started, before a resume moved: the pane file records it."""
+    """Where ``hermes glide`` started, before a resume moved: the pane file records it."""
     create: dict[str, Any]
     """The launch flags as ``session.create`` fields."""
     session_cwd: str = ""
@@ -294,7 +294,7 @@ def _shown_session(session_file: str) -> Optional[str]:
 def run(args: argparse.Namespace) -> None:
     bundle = FRONTEND / "dist" / "entry.js"
     if not bundle.is_file():
-        print(f"hermes tern: {bundle} is missing; reinstall the plugin", file=sys.stderr)
+        print(f"hermes glide: {bundle} is missing; reinstall the plugin", file=sys.stderr)
         sys.exit(1)
     hermes = hermes_api()
     if image := _opt(args, "image"):
@@ -303,7 +303,7 @@ def run(args: argparse.Namespace) -> None:
     launch_cwd = os.getcwd()
     node = node_binary()
     if not node:
-        print("hermes tern: Node.js was not found; install it from https://nodejs.org (`hermes doctor` shows how)",
+        print("hermes glide: Node.js was not found; install it from https://nodejs.org (`hermes doctor` shows how)",
               file=sys.stderr)
         sys.exit(1)
     resume = pick_session(args)
@@ -324,7 +324,7 @@ def run(args: argparse.Namespace) -> None:
             os.chdir(cwd)
     code, shown, session_file = None, resume, None
     try:
-        fd, session_file = tempfile.mkstemp(prefix="hermes-tern-session-", suffix=".json")
+        fd, session_file = tempfile.mkstemp(prefix="glide-session-", suffix=".json")
         os.close(fd)
         env = frontend_env(launch_spec(args, resume, restored, launch_cwd, hermes, session_file))
         try:
@@ -333,7 +333,7 @@ def run(args: argparse.Namespace) -> None:
             code = 130
         shown = _shown_session(session_file) or resume
         if code in QUIT_CODES and shown:
-            hermes.print_exit_summary(shown, command="hermes tern")
+            hermes.print_exit_summary(shown, command="hermes glide")
     finally:
         if session_file:
             with contextlib.suppress(OSError):
@@ -342,8 +342,8 @@ def run(args: argparse.Namespace) -> None:
             # Also when the frontend did not start: the tree made for this launch is not left behind.
             hermes.finish_worktree(worktree, shown, ask=code in QUIT_CODES)
     if code == NO_TSP_EXIT:
-        print("hermes tern: this terminal did not answer the Tern Surface Protocol, so it is not a Tern pane "
-              "this program can draw in. Run `hermes tern` in Tern (https://stencil.so/tern), or use `hermes chat`.",
+        print("hermes glide: this terminal did not answer the Tern Surface Protocol, so it is not a Tern pane "
+              "this program can draw in. Run `hermes glide` in Tern (https://stencil.so/tern), or use `hermes chat`.",
               file=sys.stderr)
         code = 1
     sys.exit(code)

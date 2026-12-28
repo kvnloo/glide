@@ -1,9 +1,9 @@
-## hermes tern is installed
+## Glide is installed
 
 Open a Tern pane and run:
 
 ```sh
-hermes tern
+hermes glide
 ```
 
 **Pull requests (optional).** The PRs the agent links open beside the chat in Tern's PR plugin, which reads GitHub with the GitHub CLI (`gh`). Install it once per machine:

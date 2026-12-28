@@ -73,7 +73,7 @@ export interface AdoptHost {
   showThoughts(sid: LiveSessionId): void
   /** Tells the plugin this pane shows `now` (its commands get this pane), no longer `before`. */
   markViewer(now: SessionRef, before: SessionIds): void
-  /** Records the shown session as this Tern pane's, which `hermes tern` resumes after the pane's program dies. */
+  /** Records the shown session as this Tern pane's, which `hermes glide` resumes after the pane's program dies. */
   markPane(id: DurableSessionId): void
   /** Tells Tern the session's folder (OSC 7), when it moved. */
   reportCwd(): void

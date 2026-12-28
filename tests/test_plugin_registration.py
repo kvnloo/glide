@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-import hermes_tern_plugin
+import glide_plugin
 
 MANIFEST = (Path(__file__).resolve().parents[1] / "plugin.yaml").read_text()
 
@@ -31,7 +31,7 @@ class RecordingCtx:
 @pytest.fixture
 def ctx():
     c = RecordingCtx()
-    hermes_tern_plugin.register(c)
+    glide_plugin.register(c)
     return c
 
 
@@ -57,7 +57,7 @@ def test_the_frontend_names_itself_with_the_plugins_version():
 
 def test_the_tern_command_parses_its_own_flags(ctx):
     ((_, cmd),) = ctx.of("register_cli_command")
-    assert cmd["name"] == "tern"
+    assert cmd["name"] == "glide"
     parser = argparse.ArgumentParser()
     cmd["setup_fn"](parser)
     args = parser.parse_args(["-c", "--image", "a.png"])

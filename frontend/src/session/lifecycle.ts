@@ -299,7 +299,7 @@ export class SessionLifecycle {
         return
       }
 
-      // The launch flags (`hermes tern -m … --yolo -s …`, the launch's `create`) are the session's creation policy.
+      // The launch flags (`hermes glide -m … --yolo -s …`, the launch's `create`) are the session's creation policy.
       const r: Snapshot = await rpc(host.gw, 'session.create', { ...host.launch.create, ...optional('cwd', cwd || undefined) })
 
       if (!this.#switches.current(token)) {

@@ -1,4 +1,4 @@
-// Opening a subagent beside the chat: a Tern split running a second `hermes tern` in watch mode
+// Opening a subagent beside the chat: a Tern split running a second `hermes glide` in watch mode
 // (and `hermes update` below the chat, for /update).
 // `tern split` starts its command in Tern's own environment, so what the watcher needs (the
 // profile's home, which agent) travels on its command line through `env`.

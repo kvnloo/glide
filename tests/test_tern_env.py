@@ -6,8 +6,8 @@ import types
 
 import pytest
 
-from hermes_tern_plugin.backend.gateway import tern_env, viewers
-from hermes_tern_plugin.backend.shared import processes, sessions
+from glide_plugin.backend.gateway import tern_env, viewers
+from glide_plugin.backend.shared import processes, sessions
 
 LINEAGE = {"tip": ["root", "tip"]}
 DELEGATOR = {"child": "tip"}

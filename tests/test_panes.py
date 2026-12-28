@@ -1,4 +1,4 @@
-"""panes.py: which conversation a restarted ``hermes tern`` pane resumes. Hermes is stubbed: the
+"""panes.py: which conversation a restarted ``hermes glide`` pane resumes. Hermes is stubbed: the
 plugin's data folder, process and session helpers answer from ``world``."""
 
 import json
@@ -7,8 +7,8 @@ import types
 
 import pytest
 
-from hermes_tern_plugin.backend.launch import panes
-from hermes_tern_plugin.backend.shared import plugin_data, processes, sessions
+from glide_plugin.backend.launch import panes
+from glide_plugin.backend.shared import plugin_data, processes, sessions
 
 DEAD = 2**22 + 12345  # no such process
 

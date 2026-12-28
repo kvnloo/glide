@@ -24,7 +24,7 @@ import { FakeGateway, must, tree } from './fakes.js'
 const all = (n: NodeJson): NodeJson[] => [n, ...(n.c ?? []).flatMap(all)]
 const images = (n: NodeJson) => all(n).filter(x => x.k === 'image')
 
-const dir = mkdtempSync(join(tmpdir(), 'hermes-tern-images-'))
+const dir = mkdtempSync(join(tmpdir(), 'glide-images-'))
 const PNG = Buffer.concat([
   Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]),
   Buffer.from('IHDR'),

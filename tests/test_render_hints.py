@@ -10,17 +10,17 @@ from pathlib import Path
 
 import pytest
 
-from hermes_tern_plugin.backend.gateway import figure_check, render_hints, viewers
+from glide_plugin.backend.gateway import figure_check, render_hints, viewers
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_the_section_is_for_sessions_the_tern_frontend_created():
-    text = render_hints.section({"session_id": "s1", "client": "hermes-tern", "cwd": "/work/repo"})
+    text = render_hints.section({"session_id": "s1", "client": "glide", "cwd": "/work/repo"})
     assert "```mermaid" in text and "against /work/repo;" in text
-    for client in ("", "desktop", "hermes-tern-other"):
+    for client in ("", "desktop", "glide-other"):
         assert render_hints.section({"session_id": "s1", "client": client, "cwd": "/work/repo"}) == ""
-    assert render_hints.section({"session_id": "s1", "client": "hermes-tern", "source": "subagent"}) == ""
+    assert render_hints.section({"session_id": "s1", "client": "glide", "source": "subagent"}) == ""
     assert len(render_hints.PROMPT) < 2600
 
 

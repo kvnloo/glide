@@ -12,7 +12,7 @@ import { FakeGateway, fakeTern, given, settle } from './fakes.js'
 
 vi.mock('@hermes/shared/prompt-history', () => ({ append: () => undefined, load: () => [] }))
 
-process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'hermes-tern-program-status-'))
+process.env['HERMES_HOME'] = mkdtempSync(join(tmpdir(), 'glide-program-status-'))
 
 const { App } = await import('../app/chat.js')
 

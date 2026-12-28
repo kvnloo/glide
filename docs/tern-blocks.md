@@ -18,7 +18,7 @@ A Tern pane gives its programs these variables:
 `tern whoami --json` prints the identity chain; outside a pane it says so and exits non-zero,
 which is the check to make before scripting anything.
 
-In `hermes tern`, the agent's tools run in the shared Hermes gateway, not in the chat's pane;
+In `hermes glide`, the agent's tools run in the shared Hermes gateway, not in the chat's pane;
 the plugin gives every command the agent runs the `TERN_*` variables of the pane that shows
 the conversation (`tern_env.py`), so plain `tern …` acts beside the chat. In `hermes chat` or
 the Ink TUI in a Tern pane they are inherited as usual.

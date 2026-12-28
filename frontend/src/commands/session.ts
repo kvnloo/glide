@@ -11,7 +11,7 @@ import { type StoredSessionId, storedSessionId } from '../core/ids.js'
 import { plural } from '../core/text.js'
 import { lineTokens } from '../hermes/compactions.js'
 import { type MutationResult, mutateSession } from '../hermes/mutate.js'
-import { lastTurnRewind, retryText, retryTurnRewind } from '../hermes/rewind.js'
+import { retryText, retryTurnRewind, undoRewind } from '../hermes/rewind.js'
 import { rpc } from '../wire/rpc.js'
 
 import type { ControlHost } from './control.js'
@@ -25,6 +25,8 @@ export interface SessionHost extends ControlHost {
   reload(): Promise<void>
   /** /compress started, changed nothing, or ended with the owner's token counts: the transcript's compaction rule. */
   compressing(state: 'none' | 'start' | { before?: number | undefined; after?: number | undefined }): void
+  /** Puts `text` in the composer, before any draft there (a rewound prompt to edit and send). */
+  draft(text: string): void
   /** Sends `text` as a prompt now. */
   send(text: string): void
   /** Shows stored session `id` in this view; false when the view did not move to it. */
@@ -37,13 +39,19 @@ export interface SessionCommand {
   run(host: SessionHost, arg: string): Promise<void> | void
 }
 
-/** `/undo` and `/retry`: rewind to before the newest user turn; `/retry` then resends that turn's text. */
-async function rewind(host: SessionHost, intent: 'retry' | 'undo') {
+/** `/undo [N]` rewinds N prompts; `/retry` rewinds the newest prompt and resends its text. */
+async function rewind(host: SessionHost, intent: 'retry' | 'undo', arg = '') {
+  const count = arg.trim() ? Number(arg.trim()) : 1
+
+  if (!Number.isSafeInteger(count) || count < 1) {
+    return host.notice('Usage: /undo [N] (N counts prompts back from the newest)', 'warning')
+  }
+
   if (!host.sid) {
     return host.notice(`Nothing to ${intent}.`)
   }
 
-  const result = await mutateSession(host.gw, host.sid, 'rewind', intent === 'retry' ? retryTurnRewind : lastTurnRewind)
+  const result = await mutateSession(host.gw, host.sid, 'rewind', intent === 'retry' ? retryTurnRewind : undoRewind(count))
   const removed = Number(result?.['rewound_count'] ?? 0)
 
   if (host.stale()) {
@@ -291,7 +299,7 @@ const guarded =
   }
 
 const COMMANDS: readonly SessionCommand[] = [
-  { name: 'undo', run: host => rewind(host, 'undo') },
+  { name: 'undo', run: (host, arg) => rewind(host, 'undo', arg) },
   { name: 'retry', run: host => rewind(host, 'retry') },
   { aliases: ['compact'], name: 'compress', run: compress },
   { aliases: ['fork'], name: 'branch', run: branch },
