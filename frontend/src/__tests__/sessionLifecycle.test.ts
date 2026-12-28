@@ -273,6 +273,7 @@ function lifecycle() {
       attachStartup: () => Promise.resolve(),
       awaitingStartup: () => false,
       canSwitch: () => ({ kind: 'switch' }),
+      leaving: () => undefined,
       changed: () => void log.push('changed'),
       drain: () => void log.push('drain'),
       gw: gw.client,

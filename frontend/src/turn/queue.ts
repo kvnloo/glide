@@ -13,7 +13,7 @@ import { endedVoice } from '../voice/control.js'
 import { admissionOf, type Requester, rpc } from '../wire/rpc.js'
 
 import { steerTurn } from './control.js'
-import { IMAGE_ONLY_PROMPT, type Prompt, shownText, userText } from './prompt.js'
+import { IMAGE_ONLY_PROMPT, type Prompt, shownText, userText, voiceTurn } from './prompt.js'
 import { type OwnAdmission, ServerQueue, type ServerQueued } from './serverQueue.js'
 
 /** A prompt this pane admitted into the shared gateway's queue: as entered (for Edit), and the text sent. */
@@ -178,6 +178,7 @@ export class PromptQueue {
         session_id: sid,
         submission_id: own.inputId,
         text: ready.text || (attachments.length ? IMAGE_ONLY_PROMPT : ''),
+        ...voiceTurn(prompt),
         ...(attachments.length ? { attachments } : {})
       })
       // Only the shared gateway admits into a queue; its receipt names the admission.
@@ -283,7 +284,9 @@ export class PromptQueue {
         return host.changed()
       }
 
-      if (r.ok) {
+      if (r.ok && r.voiceEnded) {
+        host.voiceEnded()
+      } else if (r.ok) {
         host.transcript.steer(text)
       } else {
         // Back where it was: after the last prompt that was ahead of it and is still held (the
@@ -408,7 +411,9 @@ export class PromptQueue {
       return
     }
 
-    if (r.ok) {
+    if (r.ok && r.voiceEnded) {
+      host.voiceEnded()
+    } else if (r.ok) {
       host.transcript.steer(shownText(prompt))
     } else {
       host.transcript.notice(

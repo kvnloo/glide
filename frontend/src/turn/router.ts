@@ -6,6 +6,7 @@
 
 import type { GatewayClient } from '@hermes/shared/gateway-client'
 
+import { optional } from '../core/assert.js'
 import { type LiveSessionId, newInputId } from '../core/ids.js'
 import type { SessionTicket } from '../session/state.js'
 import type { Transcript } from '../transcript/store.js'
@@ -15,7 +16,7 @@ import { rpc } from '../wire/rpc.js'
 import type { Activity } from './activity.js'
 import { redirectTurn, steerTurn } from './control.js'
 import { EXPANDING_LABEL, expand, type Expanded, hasCommands } from './expand.js'
-import { IMAGE_ONLY_PROMPT, type Prompt, shownText, userImages } from './prompt.js'
+import { IMAGE_ONLY_PROMPT, type Prompt, shownText, userImages, voiceTurn } from './prompt.js'
 import type { PromptQueue } from './queue.js'
 import type { BusyMode } from './serverQueue.js'
 
@@ -259,14 +260,15 @@ export class PromptRouter {
       // shared gateway's queue only appends).
       const row = host.activity.startBusy(EXPANDING_LABEL)
       host.changed()
+      const spoken = optional('spoken', prompt.spoken)
       void this.expanded(sid, prompt).then(ready => {
         const overtaken = !row.isCurrent()
         host.activity.endBusy(row)
 
         if (ready && overtaken) {
-          this.behind({ images: ready.images, kind: 'app', text: ready.text }, { first: true })
+          this.behind({ images: ready.images, kind: 'app', text: ready.text, ...spoken }, { first: true })
         } else if (ready) {
-          this.send({ images: ready.images, kind: 'app', text: ready.text }, { display: prompt.text, queued })
+          this.send({ images: ready.images, kind: 'app', text: ready.text, ...spoken }, { display: prompt.text, queued })
         } else {
           // A command that could not run refuses the whole prompt: it is back in the composer to edit.
           host.queue.drain()
@@ -292,7 +294,7 @@ export class PromptRouter {
       submission_id: submission,
       text,
       ...(queued ? { queued } : {}),
-      ...(prompt.kind === 'typed' && prompt.spoken ? { voice_turn: true } : {}),
+      ...voiceTurn(prompt),
       ...(attachments.length ? { attachments } : {})
     }).then(r => {
       if (endedVoice(r)) {

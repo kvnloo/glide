@@ -13,6 +13,7 @@ import type { PromptSheets } from '../prompts/sheets.js'
 import type { SessionLifecycle } from '../session/lifecycle.js'
 import type { Transcript } from '../transcript/store.js'
 import type { Activity } from '../turn/activity.js'
+import type { Voice } from '../voice/control.js'
 
 import { dispatcher, type EventCx } from './dispatch.js'
 import { eventLog } from './eventLog.js'
@@ -24,6 +25,7 @@ export type FollowCx = EventCx & {
   readonly life: Pick<SessionLifecycle, 'follow' | 'lost'>
   readonly sheets: Pick<PromptSheets, 'dropAll'>
   readonly transcript: Pick<Transcript, 'interrupt'>
+  readonly voice: Pick<Voice, 'lost'>
   /** The development tap's file (HERMES_TERN_EVENT_LOG); empty for none. */
   readonly eventLog: string
   /** Optional 60 fps streaming render request for high-frequency token/usage events. */
@@ -77,6 +79,7 @@ export function followGateway(gw: Pick<GatewayClient, 'attached' | 'drain' | 'on
     // The runtime session died with the process: prompts queue until the next gateway.ready
     // reattaches, and nothing can answer the held requests now.
     cx.life.lost()
+    cx.voice.lost()
     cx.activity.endBusy()
     // Nothing can answer the sheets either; the reattach re-opens the questions still pending.
     cx.sheets.dropAll()

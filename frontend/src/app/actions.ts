@@ -50,7 +50,7 @@ import { reportCwd } from '../surface/osc.js'
 import type { Transcript } from '../transcript/store.js'
 import type { Activity } from '../turn/activity.js'
 import { interruptTurn } from '../turn/control.js'
-import { type Prompt, shownText } from '../turn/prompt.js'
+import { isCommand, type Prompt, shownText } from '../turn/prompt.js'
 import type { PromptQueue } from '../turn/queue.js'
 import type { GateState, PromptRouter } from '../turn/router.js'
 import { type BusyMode, busyModeOf } from '../turn/serverQueue.js'
@@ -219,7 +219,8 @@ export class AppActions {
       setCompacting: (on, opts) => this.setCompacting(on, opts),
       state: cx.state,
       submit: text => this.submit(text, 'queue'),
-      transcript
+      transcript,
+      voice: cx.voice
     }
   }
 
@@ -250,16 +251,15 @@ export class AppActions {
   }
 
   /**
-   * Sends or queues a prompt the user entered, or runs a command; the prompt takes the draft's
-   * images. While a turn runs the prompt goes as `busy` says (the session's busy_input_mode by
-   * default). `pasted`: the draft's pastes, whose `{!cmd}`s and leading `!` stay as written.
+   * Sends or queues a prompt the user entered, with the draft's images, or runs a command. While a turn
+   * runs it goes as `busy` says. `pasted`: the draft's pastes, whose `{!cmd}`s and leading `!` stay as written.
    */
   submit(raw: string, busy: BusyMode = this.#cx.state.busyMode, pasted: readonly string[] = [], from: { spoken?: true } = {}) {
     const { attachments, composer, transcript } = this.#cx
     const text = raw.trim()
 
     // An image still uploading would miss the prompt: the words wait in the composer for it.
-    if (attachments.uploading && !text.startsWith('/')) {
+    if (attachments.uploading && !isCommand(text, pasted, from.spoken)) {
       composer.set(raw, { pasted })
       transcript.notice('An image is still attaching. Send again in a moment.', 'warning')
 
@@ -271,7 +271,7 @@ export class AppActions {
       return
     }
 
-    if (text.startsWith('/')) {
+    if (isCommand(text, pasted, from.spoken)) {
       void runSlash(text, this.slash)
 
       return

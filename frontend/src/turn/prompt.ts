@@ -19,13 +19,26 @@ export const IMAGE_ONLY_PROMPT = 'What do you see in this image?'
 export type Prompt =
   /** Entered in the composer (or written by the app through it): its `{!cmd}`s run when it is sent, except those in `pasted`. `spoken`: it came by voice. */
   | { kind: 'typed'; text: string; images: Image[]; pasted: readonly string[]; spoken?: true }
-  /** Written by the app (the startup query, a steer that fell back, a command's send, an expanded prompt): sent as it is. */
-  | { kind: 'app'; text: string; images: Image[] }
+  /** Written by the app (the startup query, a steer that fell back, a command's send, an expanded prompt): sent as it is. `spoken`: the prompt it expands came by voice. */
+  | { kind: 'app'; text: string; images: Image[]; spoken?: true }
   /** A slash command's (a skill's body, a `send`): `display` is what the transcript, the queue and Edit show instead of `text`. */
   | { kind: 'command'; text: string; images: Image[]; display: string | undefined }
 
 /** A prompt the user typed: the one kind whose `{!cmd}`s run. */
 export type TypedPrompt = Extract<Prompt, { kind: 'typed' }>
+
+/** What a send says of a prompt that came by voice: Hermes answers it as spoken. */
+export function voiceTurn(prompt: Prompt): { voice_turn?: true } {
+  return prompt.kind !== 'command' && prompt.spoken ? { voice_turn: true } : {}
+}
+
+/**
+ * Whether entered `text` runs a slash command. A transcript alone (`spoken`: the text ends with one,
+ * the last of `pasted`) never does; after a command the user typed, it is that command's argument.
+ */
+export function isCommand(text: string, pasted: readonly string[], spoken: true | undefined): boolean {
+  return text.startsWith('/') && !(spoken && pasted.at(-1)?.trim() === text)
+}
 
 /** What the transcript, the queue and Edit show of `prompt`. */
 export function shownText(prompt: Prompt): string {

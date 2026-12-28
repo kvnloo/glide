@@ -98,6 +98,7 @@ function sessionHost(gw: FakeGateway, over: Partial<SessionHost> = {}): SessionH
     sid: liveSessionId('sid-1'),
     stale: () => false,
     submit: vi.fn(),
+    voiceEnded: vi.fn(),
     ...over
   }
 }

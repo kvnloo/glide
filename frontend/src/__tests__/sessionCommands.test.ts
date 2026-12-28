@@ -45,6 +45,7 @@ function host(over: Partial<SessionHost> = {}, replies: Record<string, unknown> 
     sid: liveSessionId('sid-1'),
     stale: () => false,
     submit: vi.fn(),
+    voiceEnded: vi.fn(),
     ...over
   }
 

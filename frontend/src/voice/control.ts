@@ -25,24 +25,38 @@ export interface VoiceHost {
     notice(text: string, tone?: NoticeEntry['tone']): void
     panel(title: string, text: string): void
   }
-  /** A ticket for the shown session: its signal ends the recording once the view leaves it. */
+  /** A ticket for the shown session. */
   ticket(): SessionTicket
+  /** Whether a session switch is in flight: what is said now would go to the next session. */
+  switching(): boolean
   /** Puts `text` after the draft, and sends the draft when `send`. */
   deliver(text: string, send: boolean): void
   changed(): void
 }
 
-/** One recording. `settled`: its words went out, or the user dropped it, so what still comes is ignored. */
+/**
+ * Where a recording is. After the phases the user sees, its words went out or were dropped, and it
+ * only holds the microphone, in every session, until Hermes is done with it: `dropped` before Hermes
+ * answered the start, so its stop waits for that answer; `finishing` until Hermes says idle;
+ * `stranded` when Hermes never got the stop (the connection went), which is sent again.
+ */
+type CapturePhase = VoicePhase | 'dropped' | 'finishing' | 'stranded'
+
+/** One recording: at most one at a time, for the session it began in. */
 interface Capture {
   readonly sid: string
-  phase: VoicePhase
-  settled: boolean
+  phase: CapturePhase
+  /** Hermes said it is transcribing, so its idle is still to come. */
+  ending: boolean
+  /** The start or stop on its way to Hermes; it never rejects. */
+  sent: Promise<void>
 }
 
 /** voice.record's refusals. */
 const MODE_OFF = 4015
 const OTHER_SESSION = 4016
 const OFF = 'Voice is off. /voice on turns it on.'
+const TRANSCRIBING = 'Still transcribing. Try again in a moment.'
 
 /** Whether a send's reply says that its text was a typed stop phrase: voice went off, and no turn starts. */
 export function endedVoice(reply: unknown): boolean {
@@ -77,7 +91,20 @@ export class Voice {
 
   /** The recording's state; undefined while there is none to show. */
   get phase(): VoicePhase | undefined {
-    return this.#capture?.settled ? undefined : this.#capture?.phase
+    const phase = this.#capture?.phase
+
+    switch (phase) {
+      case 'starting':
+      case 'listening':
+      case 'transcribing':
+        return phase
+
+      case 'dropped':
+      case 'finishing':
+      case 'stranded':
+      case undefined:
+        return undefined
+    }
   }
 
   /** The words heard so far. */
@@ -88,6 +115,19 @@ export class Voice {
   /** The key that starts and stops a recording. */
   get key(): KeyMatch {
     return this.#key
+  }
+
+  /** A session was adopted, by a switch or a reconnect: its settings, and the stop Hermes never got. */
+  adopted() {
+    const c = this.#capture
+
+    if (c?.phase === 'stranded') {
+      this.#stop(c)
+    } else if (c && c.sid !== this.#host.session.ref.live) {
+      void this.leave()
+    }
+
+    void this.configure()
   }
 
   /** Reads the session's voice settings; without them the defaults stay. */
@@ -118,34 +158,56 @@ export class Voice {
   toggle() {
     const c = this.#capture
 
-    if (c?.phase === 'starting') {
-      // Not open yet: the press takes the last one back.
-      c.settled = !c.settled
-    } else if (c && !c.settled && c.phase === 'listening') {
-      c.phase = 'transcribing'
-      void this.#stop(c)
-    } else if (c && !c.settled) {
-      this.#host.transcript.notice('Still transcribing. Try again in a moment.')
-    } else {
-      void this.#start()
+    switch (c?.phase) {
+      case undefined:
+        this.#start()
+        break
+
+      case 'starting':
+        // Not open yet: the press takes the last one back.
+        this.cancel()
+        break
+
+      case 'listening':
+        c.phase = 'transcribing'
+        this.#stop(c)
+        break
+
+      case 'transcribing':
+        this.#host.transcript.notice(TRANSCRIBING)
+        break
+
+      case 'stranded':
+        this.#stop(c)
+        this.#finishing()
+        break
+
+      case 'dropped':
+      case 'finishing':
+        this.#finishing()
+        break
     }
 
     this.#host.changed()
+  }
+
+  #finishing() {
+    this.#host.transcript.notice('Still finishing the last recording. Try again in a moment.')
   }
 
   /** Drops the recording and what it heard; false when there is none. */
   cancel(): boolean {
     const c = this.#capture
 
-    if (!c || c.settled) {
+    if (!c || !this.phase) {
       return false
     }
 
-    c.settled = true
+    const open = c.phase === 'listening'
+    this.#settle(c)
 
-    // One still starting is stopped once it opened (#start).
-    if (c.phase === 'listening') {
-      void this.#stop(c)
+    if (open) {
+      this.#stop(c)
     }
 
     this.#host.changed()
@@ -153,70 +215,90 @@ export class Voice {
     return true
   }
 
-  /** The pane leaves the recording's session: the microphone closes now, and nothing it heard is used. */
-  leave() {
-    const c = this.#capture
+  /**
+   * The pane leaves the recording's session, or quits: nothing it heard is used, and the microphone
+   * closes. Settles once Hermes has the stop, or was asked and did not get it.
+   */
+  async leave() {
     this.cancel()
-
-    // It may open before this arrives, or after: #start stops it then.
-    if (c?.phase === 'starting') {
-      void this.#stop(c)
-    }
-
-    this.#capture = undefined
+    await this.#capture?.sent
   }
 
-  /** Follows a recording of the shown session until the view leaves it. */
-  #open(phase: VoicePhase): Capture | undefined {
-    const { sid, signal } = this.#host.ticket()
-
-    if (!sid) {
-      return undefined
-    }
-
-    const c: Capture = { phase, settled: false, sid }
-    this.#capture = c
-    this.#partial = ''
-    signal.addEventListener('abort', () => {
-      if (this.#capture === c) {
-        this.leave()
-      }
-    }, { once: true })
-
-    return c
-  }
-
-  async #start() {
-    const { gw, transcript } = this.#host
-    const c = this.#open('starting')
+  /** The gateway went away: what it still says of the recording is lost too. */
+  lost() {
+    const c = this.#capture
 
     if (!c) {
-      return transcript.notice('Wait for the session to start before talking.', 'warning')
+      return
     }
+
+    // One whose start has no answer yet is stranded by that answer's failure.
+    if (c.phase === 'starting' || c.phase === 'dropped') {
+      c.phase = 'dropped'
+    } else {
+      this.#strand(c)
+    }
+  }
+
+  /** Nothing more of `c` is used. */
+  #settle(c: Capture) {
+    if (this.phase) {
+      c.phase = c.phase === 'starting' ? 'dropped' : 'finishing'
+    }
+  }
+
+  #strand(c: Capture) {
+    c.phase = 'stranded'
+    c.ending = false
+  }
+
+  #start() {
+    const { sid } = this.#host.ticket()
+
+    if (!sid || this.#host.switching()) {
+      return this.#host.transcript.notice('Wait for the session to start before talking.', 'warning')
+    }
+
+    const c: Capture = { ending: false, phase: 'starting', sent: Promise.resolve(), sid }
+    this.#capture = c
+    this.#partial = ''
+    c.sent = this.#askStart(c)
+  }
+
+  /**
+   * Opens `c`'s microphone. Hermes beeps before it records, and a stop that lands in the beep leaves
+   * the microphone open for good, so a recording dropped meanwhile is stopped only after the answer.
+   */
+  async #askStart(c: Capture) {
+    const { gw, transcript } = this.#host
 
     try {
       const r = await rpc(gw, 'voice.record', { action: 'start', session_id: c.sid })
 
-      if (r.status === 'recording') {
-        // Its events may have come first and moved it on.
-        if (c.phase === 'starting') {
-          c.phase = 'listening'
-        }
-
-        if (c.settled && c.phase === 'listening') {
-          void this.#stop(c)
-        }
-      } else {
+      if (r.status !== 'recording') {
+        const wanted = c.phase === 'starting'
         this.#forget(c)
 
-        if (!c.settled) {
-          transcript.notice(r.reason === 'wake_owned' ? 'Another Hermes window is using the microphone.' : 'Still transcribing. Try again in a moment.')
+        if (wanted) {
+          transcript.notice(r.reason === 'wake_owned' ? 'Another Hermes window is using the microphone.' : TRANSCRIBING)
         }
+      } else if (c.phase === 'starting') {
+        c.phase = 'listening'
+      } else {
+        c.phase = 'finishing'
+        await this.#askStop(c)
       }
     } catch (error) {
-      this.#forget(c)
+      const wanted = c.phase === 'starting'
 
-      if (!c.settled) {
+      if (rpcErrorCode(error) === undefined) {
+        // No answer: the microphone may be open.
+        this.#strand(c)
+      } else {
+        this.#forget(c)
+      }
+
+      if (wanted) {
         transcript.notice(await this.#refusal(error), 'warning')
       }
     }
@@ -224,18 +306,38 @@ export class Voice {
     this.#host.changed()
   }
 
-  /** Closes `c`'s microphone; Hermes then transcribes what it heard. */
-  async #stop(c: Capture) {
-    try {
-      await rpc(this.#host.gw, 'voice.record', { action: 'stop', session_id: c.sid })
-    } catch (error) {
-      this.#forget(c)
+  /** Closes `c`'s microphone; Hermes then transcribes what it heard, and says idle once done. */
+  #stop(c: Capture) {
+    if (c.phase === 'stranded') {
+      c.phase = 'finishing'
+    }
 
-      if (!c.settled) {
-        this.#host.transcript.notice(`The recording did not stop: ${errorText(error)}`, 'error')
-        this.#host.changed()
+    c.sent = this.#askStop(c)
+  }
+
+  async #askStop(c: Capture) {
+    try {
+      const r = await rpc(this.#host.gw, 'voice.record', { action: 'stop', session_id: c.sid })
+
+      if (r.status !== 'stopped') {
+        this.#strand(c)
+      } else if (!c.ending) {
+        // Hermes says `transcribing` before it answers: without it nothing was recording, and no idle comes.
+        this.#forget(c)
+      }
+    } catch (error) {
+      if (rpcErrorCode(error) === undefined) {
+        this.#strand(c)
+      } else {
+        if (c.phase === 'transcribing') {
+          this.#host.transcript.notice(`The recording did not stop: ${errorText(error)}`, 'error')
+        }
+
+        this.#forget(c)
       }
     }
+
+    this.#host.changed()
   }
 
   #forget(c: Capture) {
@@ -263,22 +365,22 @@ export class Voice {
 
   // ── What Hermes says ──────────────────────────────────────────────
 
-  onStatus({ state }: VoiceStatusPayload) {
+  /**
+   * The recording of session `sid` moved on, whether or not the pane still shows that session. While
+   * the start has no answer, that answer says where it is.
+   */
+  onStatus({ state }: VoiceStatusPayload, sid: string | undefined) {
     const c = this.#capture
 
-    if (state === 'listening') {
-      if (c?.phase === 'starting') {
-        // A dropped one stays `starting`, for #start to stop.
-        c.phase = c.settled ? 'starting' : 'listening'
-      } else if (!c || c.settled) {
-        this.#open('listening')
-      }
-    } else if (state === 'transcribing') {
-      if (c && c.phase !== 'starting') {
-        c.phase = 'transcribing'
-      }
-    } else if (c && c.phase !== 'starting') {
-      this.#capture = undefined
+    if (!c || c.sid !== sid || c.phase === 'starting' || c.phase === 'dropped') {
+      return
+    }
+
+    if (state === 'transcribing') {
+      c.ending = true
+      c.phase = c.phase === 'listening' ? 'transcribing' : c.phase
+    } else if (state === 'idle') {
+      this.#forget(c)
     }
   }
 
@@ -286,9 +388,9 @@ export class Voice {
     this.#partial = text.trim()
   }
 
-  /** What was said, once: sent with the draft. Without a recording of this pane, it is a spoken interruption's. */
-  onTranscript(p: VoiceTranscriptPayload) {
-    const c = this.#capture
+  /** What was said in the shown session `sid`, once: sent with the draft. Without a recording of it, it is a spoken interruption's. */
+  onTranscript(p: VoiceTranscriptPayload, sid: string | undefined) {
+    const c = this.#capture?.sid === sid ? this.#capture : undefined
 
     if (p.stop_phrase || p.no_speech_limit) {
       return this.ended(p.stop_phrase ? 'you said stop' : 'nothing was heard three times')
@@ -296,12 +398,14 @@ export class Voice {
 
     const text = p.text?.trim()
 
-    if (!text || c?.settled) {
+    // A recording's words are used once, and never when it was dropped; an interruption's belong to the
+    // session shown, not to one being switched to.
+    if (!text || (c ? !this.phase : this.#host.switching())) {
       return
     }
 
     if (c) {
-      c.settled = true
+      this.#settle(c)
     }
 
     this.#host.deliver(text, !this.#draftOnly)
@@ -309,10 +413,7 @@ export class Voice {
 
   /** Hermes turned the session's voice off, and says why. */
   ended(why = 'you said stop') {
-    if (this.#capture) {
-      this.#capture.settled = true
-    }
-
+    this.cancel()
     this.#aloud = null
     this.#host.transcript.notice(`Voice is off: ${why}. /voice on turns it back on.`)
     this.#host.changed()
@@ -320,9 +421,9 @@ export class Voice {
 
   // ── Replies ───────────────────────────────────────────────────────
 
-  /** Reads a finished reply aloud, when this conversation's replies are. */
+  /** Reads a finished reply aloud, when this conversation's replies are. One that finishes during a recording is not read: Hermes would throw away what was said so far. */
   readReply({ status, text }: Pick<MessageCompletePayload, 'status' | 'text'>) {
-    if (this.#aloud !== null && this.#aloud === durable(this.#host.session.ref) && status === 'complete' && typeof text === 'string' && text.trim()) {
+    if (!this.#capture && this.#speaks() && status === 'complete' && typeof text === 'string' && text.trim()) {
       rpc(this.#host.gw, 'voice.tts', { text }).catch((error: unknown) => {
         this.#host.transcript.notice(`The reply was not read aloud: ${errorText(error)}`, 'warning')
         this.#host.changed()
@@ -357,7 +458,8 @@ export class Voice {
         return this.#turnOn(sid, ticket)
 
       case 'off':
-        this.cancel()
+        // Hermes closes the microphone itself as voice goes off: not before the start was answered.
+        await this.leave()
         await this.#setMode(sid, 'off')
         await this.#readAloud(false)
 

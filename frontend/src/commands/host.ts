@@ -14,6 +14,7 @@ import type { Transcript } from '../transcript/store.js'
 import type { Activity } from '../turn/activity.js'
 import type { PromptQueue } from '../turn/queue.js'
 import type { PromptRouter } from '../turn/router.js'
+import type { Voice } from '../voice/control.js'
 
 import type { SessionHost } from './session.js'
 
@@ -26,6 +27,7 @@ export interface SessionHostCx {
   readonly router: Pick<PromptRouter, 'behind' | 'send'>
   readonly life: Pick<SessionLifecycle, 'reload' | 'resume'>
   readonly transcript: Pick<Transcript, 'notice' | 'panel' | 'steer'> & { readonly compactions: Pick<Compactions, 'compacted' | 'compacting' | 'uncompact'> }
+  readonly voice: Pick<Voice, 'ended'>
   changed(): void
   /** Puts `text` in the composer, before any draft there. Its `{!cmd}`s and leading `!` never run: they are words, as in a paste. */
   draft(text: string): void
@@ -98,6 +100,7 @@ export function sessionHost(cx: SessionHostCx): SessionHost {
       cx.changed()
     },
     // /queue: behind the turn whatever busy_input_mode says.
-    submit: text => cx.submit(text)
+    submit: text => cx.submit(text),
+    voiceEnded: () => cx.voice.ended()
   }
 }

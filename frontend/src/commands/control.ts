@@ -25,6 +25,8 @@ export interface ControlHost {
   notice(text: string, tone?: NoticeEntry['tone']): void
   /** Shows a steer the running turn accepted, in that turn. */
   steered?(text: string): void
+  /** The gateway took the text as a stop phrase: voice ended, and the turn got nothing. */
+  voiceEnded(): void
 }
 
 export interface ControlCommand {
@@ -47,6 +49,10 @@ async function steer(host: ControlHost, text: string) {
   }
 
   const r = await steerTurn(host.gw, host.sid, text)
+
+  if (r.ok && r.voiceEnded) {
+    return host.voiceEnded()
+  }
 
   if (r.ok) {
     return host.steered ? host.steered(text) : host.notice(`Steer queued for the active turn: ${preview(text)}`)
