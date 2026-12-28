@@ -523,6 +523,7 @@ describe('sessionHost', () => {
         usage: null
       },
       submit: () => {},
+      voice: { ended: () => {} },
       transcript: {
         compactions: { compacted: () => {}, compacting: () => ({ startedAt: 0, state: { status: 'running' } }), uncompact: () => {} },
         notice: () => {},

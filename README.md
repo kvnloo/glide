@@ -128,7 +128,7 @@ With more than two prompts queued, the next prompt stays visible. Click **more q
 
 `/voice on`, then <kbd>Ctrl</kbd>+<kbd>B</kbd> to talk. Your words appear in the composer after whatever you typed. Press the key again, or just stop talking, and Glide sends both as one prompt; while a turn runs it goes where a typed prompt would. <kbd>Esc</kbd> drops the recording and leaves your draft as it was. Say "stop" on its own to turn voice off.
 
-`/voice tts` reads finished replies aloud, and starting to talk cuts them short. `/voice status` shows what is set up and what is missing.
+`/voice tts` reads finished replies aloud, and starting to talk cuts them short. A reply that finishes while you are talking is not read. `/voice status` shows what is set up and what is missing.
 
 This is Hermes' own voice, so the microphone, speech-to-text and speech settings are the ones you gave Hermes. Its `voice` settings `record_key`, `auto_tts` and `submit_mode` (`draft` leaves the words in the composer) apply here too.
 

@@ -238,6 +238,7 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, settings, surface
     },
     gw,
     session,
+    switching: () => life.switching,
     ticket: () => session.ticket(),
     transcript
   })
@@ -268,7 +269,7 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, settings, surface
     voice
   }
   /** Which session the pane shows and how it switches: views, held requests, and the steps each adopt runs in order. */
-  const life = new SessionLifecycle(
+  const life: SessionLifecycle = new SessionLifecycle(
     {
       attachStartup: sid => act().attachStartupImage(sid),
       awaitingStartup: () => attachments.awaitingStartup,
@@ -277,6 +278,7 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, settings, surface
       drain: () => queue.drain(),
       gw,
       launch,
+      leaving: () => void voice.leave(),
       rename: (sid, text) => title.rename(sid, text),
       shownElsewhere: id => viewer.shown(id),
       request: req => act().onRequest(req),
@@ -298,7 +300,7 @@ export function chatStores(chat: ChatPorts, { act, gw, launch, settings, surface
       markViewer: (now, before) => viewer.show(now, before),
       readBusyMode: () => {
         void act().readBusyMode()
-        void voice.configure()
+        voice.adopted()
       },
       reportCwd: () => act().reportCwd(),
       restoreCompactions: () => void act().restoreCompactions(),

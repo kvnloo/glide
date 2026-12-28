@@ -337,7 +337,8 @@ describe('/compress takes back only its own compaction, and only in its own sess
       send: () => undefined,
       sid: liveSessionId('s1'),
       stale: () => stale,
-      submit: () => undefined
+      submit: () => undefined,
+      voiceEnded: () => undefined
     }
 
     await SESSION_COMMANDS.find(c => c.name === 'compress')?.run(host, '')
@@ -374,7 +375,8 @@ describe('/compress takes back only its own compaction, and only in its own sess
       setCompacting: () => undefined,
       state: { ref: { live: liveSessionId('s1'), stored: null }, ticket: () => sessionTicket(() => liveSessionId('s1'), new AbortController().signal), usage: null },
       submit: () => undefined,
-      transcript: t
+      transcript: t,
+      voice: { ended: () => undefined }
     })
 
     host.compressing('start')

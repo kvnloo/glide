@@ -3,6 +3,8 @@
 import { Node } from '@stencil-hq/tern'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { App } from '../app/chat.js'
+import { liveSessionId } from '../core/ids.js'
 import { recordKey } from '../voice/recordKey.js'
 
 import { busy, settle, setup } from './appSetup.js'
@@ -19,9 +21,22 @@ const RECORD = key('b', { ctrl: true })
 /** `n` and every node under it. */
 const all = (n: Node): Node[] => [n, ...n.children.flatMap(c => (c instanceof Node ? all(c) : []))]
 
-/** The app with voice on, whose gateway opens the microphone as asked. */
+/** The app with voice on, whose gateway opens the microphone as asked, and says it transcribes before it answers a stop. */
 function talking(replies: Parameters<typeof setup>[0] = {}) {
-  const pane = setup({ 'voice.record': p => ({ status: p['action'] === 'stop' ? 'stopped' : 'recording' }), ...replies })
+  let recording = false
+  const pane = setup({
+    'voice.record': p => {
+      const was = recording
+      recording = p['action'] === 'start'
+
+      if (was && !recording) {
+        pane.emit('event', { payload: { state: 'transcribing' }, session_id: p['session_id'], type: 'voice.status' })
+      }
+
+      return { status: recording ? 'recording' : 'stopped' }
+    },
+    ...replies
+  })
 
   /** A voice event of the shown session, or of `sid`. */
   const hear = async (type: string, payload: Record<string, unknown>, sid = 's1') => {
@@ -101,9 +116,100 @@ describe('a recording', () => {
     p.app.stores.voice.toggle()
     await p.hear('voice.status', { state: 'listening' })
     expect(p.app.stores.voice.phase).toBeUndefined()
+    expect(p.actions()).toEqual(['start'])
 
     opening.resolve({ status: 'recording' })
     await vi.waitFor(() => expect(p.actions()).toEqual(['start', 'stop']))
+  })
+
+  it('never asks for a stop before Hermes opened the microphone: leaving the session, quitting, turning voice off', async () => {
+    const ways: ((app: App) => unknown)[] = [
+      app => app.stores.life.newSession(),
+      app => app.quit(),
+      app => app.stores.voice.command('off')
+    ]
+
+    for (const go of ways) {
+      const opening = Promise.withResolvers<unknown>()
+      const p = talking({
+        'session.create': () => ({ session_id: 's2', subscription_id: 'sub2' }),
+        'voice.record': r => (r['action'] === 'stop' ? { status: 'stopped' } : opening.promise)
+      })
+      await p.press(RECORD)
+      void go(p.app)
+      await settle()
+      expect(p.actions()).toEqual(['start'])
+      expect(p.sent('slash.exec')).toEqual([])
+
+      opening.resolve({ status: 'recording' })
+      await vi.waitFor(() => expect(p.sent('voice.record').at(-1)).toEqual({ action: 'stop', session_id: 's1' }))
+    }
+  })
+
+  it('opens no second recording, in any session, until Hermes is done with a dropped one', async () => {
+    const p = talking({ 'session.create': () => ({ session_id: 's2', subscription_id: 'sub2' }) })
+    await p.press(RECORD)
+    await p.press(key('escape'))
+    await p.press(RECORD)
+    expect(p.actions()).toEqual(['start', 'stop'])
+    expect(p.said()).toContain('Still finishing the last recording')
+
+    await p.app.stores.life.newSession()
+    await p.press(RECORD)
+    expect(p.actions()).toEqual(['start', 'stop'])
+
+    await p.hear('voice.transcript', { text: 'never mind' }, 's1')
+    await p.hear('voice.status', { state: 'idle' }, 's1')
+    expect(p.prompts()).toEqual([])
+    await p.press(RECORD)
+    expect(p.sent('voice.record').at(-1)).toEqual({ action: 'start', session_id: 's2' })
+  })
+
+  it('drops the recording as a session switch begins: its words are not the next session’s', async () => {
+    const creating = Promise.withResolvers<unknown>()
+    const p = talking({ 'session.create': () => creating.promise })
+    await p.press(RECORD)
+    const switched = p.app.stores.life.newSession()
+    await settle()
+    await p.hear('voice.transcript', { text: 'for the old one' })
+    await p.hear('voice.status', { state: 'idle' })
+    // Nor what an interruption hears, or a new recording would.
+    await p.hear('voice.transcript', { text: 'this neither' })
+    await p.press(RECORD)
+
+    creating.resolve({ session_id: 's2', subscription_id: 'sub2' })
+    await switched
+    await settle()
+    expect(p.actions()).toEqual(['start', 'stop'])
+    expect(p.prompts()).toEqual([])
+    expect(p.app.stores.composer.text).toBe('')
+  })
+
+  it('sends the stop again once the gateway is back, and records again after it', async () => {
+    let online = true
+    const p = talking({
+      'session.resume': () => ({ session_id: 's1', subscription_id: 'sub1' }),
+      'voice.record': r => {
+        if (!online) {
+          throw new Error('gateway not connected')
+        }
+
+        return { status: r['action'] === 'stop' ? 'stopped' : 'recording' }
+      }
+    })
+    await p.press(RECORD)
+    online = false
+    await p.press(key('escape'))
+    p.emit('exit', 1)
+    await settle()
+    expect(p.actions()).toEqual(['start', 'stop'])
+
+    online = true
+    await p.app.stores.life.reload(liveSessionId('s1'))
+    await settle()
+    expect(p.actions()).toEqual(['start', 'stop', 'stop'])
+    await p.press(RECORD)
+    expect(p.actions()).toEqual(['start', 'stop', 'stop', 'start'])
   })
 
   it('never runs a command that was spoken', async () => {
@@ -114,12 +220,34 @@ describe('a recording', () => {
     expect(p.sent('shell.exec')).toEqual([])
   })
 
+  it('takes a transcript alone for a prompt, whatever it starts with; after a typed command it is the argument', async () => {
+    const p = talking()
+    await p.press(RECORD)
+    await p.hear('voice.transcript', { text: '/new is what I would type' })
+    await p.hear('voice.status', { state: 'idle' })
+    expect(p.prompts()).toEqual(['/new is what I would type'])
+
+    given.busy(p.app.stores, busy)
+    await p.type('/queue ')
+    await p.press(RECORD)
+    await p.hear('voice.transcript', { text: 'run the tests' })
+    await vi.waitFor(() => expect(p.prompts()).toEqual(['/new is what I would type', 'run the tests']))
+  })
+
+  it('marks a prompt whose commands ran as spoken too', async () => {
+    const p = talking({ 'shell.exec': () => ({ code: 0, stderr: '', stdout: 'main' }) })
+    await p.type('on {!git branch}')
+    await p.press(RECORD)
+    await p.hear('voice.transcript', { text: 'fix the test' })
+    await vi.waitFor(() => expect(p.sent('prompt.submit')).toEqual([expect.objectContaining({ text: 'on main fix the test', voice_turn: true })]))
+  })
+
   it('waits behind a running turn, as a typed prompt does', async () => {
     const p = talking()
     given.busy(p.app.stores, busy)
     await p.press(RECORD)
     await p.hear('voice.transcript', { text: 'then run the tests' })
-    expect(p.sent('prompt.submit')).toEqual([expect.objectContaining({ queued: true, text: 'then run the tests' })])
+    expect(p.sent('prompt.submit')).toEqual([expect.objectContaining({ queued: true, text: 'then run the tests', voice_turn: true })])
   })
 
   it('ends voice on a stop phrase, which is no prompt', async () => {
@@ -219,6 +347,23 @@ describe('/voice', () => {
     await p.app.stores.voice.command('tts')
     await p.hear(...reply('silent again'))
     expect(p.sent('voice.tts')).toEqual([{ text: 'Done.' }, { stop: true }])
+  })
+
+  it('reads no reply that finishes during a recording', async () => {
+    const opening = Promise.withResolvers<unknown>()
+    const p = talking({ ...gateway(), 'voice.record': r => (r['action'] === 'stop' ? { status: 'stopped' } : opening.promise) })
+    await p.app.stores.voice.command('on')
+    await p.app.stores.voice.command('tts')
+    await p.press(RECORD)
+    await p.hear(...reply('while it opens'))
+    opening.resolve({ status: 'recording' })
+    await vi.waitFor(() => expect(p.app.stores.voice.phase).toBe('listening'))
+    await p.hear(...reply('while it listens'))
+    await p.hear('voice.status', { state: 'transcribing' })
+    await p.hear(...reply('while it transcribes'))
+    await p.hear('voice.status', { state: 'idle' })
+    await p.hear(...reply('after'))
+    expect(p.sent('voice.tts')).toEqual([{ text: 'after' }])
   })
 
   it('ends voice when a stop phrase is typed: the pane waits for no turn', async () => {

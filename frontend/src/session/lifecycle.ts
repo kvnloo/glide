@@ -37,6 +37,8 @@ export interface LifecycleHost {
   shownElsewhere(id: StoredSessionId): Promise<boolean>
   /** Whether the view may move to another session now (not while a turn or a compaction runs). */
   canSwitch(): SwitchGate
+  /** The user picked another session: the shown one gets no more input. */
+  leaving(): void
   /** The launcher's --image still waits for the first session. */
   awaitingStartup(): boolean
   /** Attaches the launcher's image to session `sid`, then lets the startup query go. */
@@ -394,13 +396,15 @@ export class SessionLifecycle {
 
   /**
    * Refuses a session switch while a turn or a compaction runs (its queue and prompts belong to this
-   * session); true when refused.
+   * session); true when refused. One let through is about to begin.
    */
   #refuseSwitch(): boolean {
     const host = this.#host
     const gate = host.canSwitch()
 
     if (gate.kind === 'switch') {
+      host.leaving()
+
       return false
     }
 

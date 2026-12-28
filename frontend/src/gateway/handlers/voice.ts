@@ -11,7 +11,7 @@ export interface VoiceCx {
 export const voiceHandlers = {
   'voice.status': (ev, cx) => {
     if (ev.payload) {
-      cx.voice.onStatus(ev.payload)
+      cx.voice.onStatus(ev.payload, ev.session_id)
     }
 
     return 'render'
@@ -27,7 +27,7 @@ export const voiceHandlers = {
 
   'voice.transcript': (ev, cx) => {
     if (ev.payload) {
-      cx.voice.onTranscript(ev.payload)
+      cx.voice.onTranscript(ev.payload, ev.session_id)
     }
 
     return 'render'

@@ -27,6 +27,7 @@ function host(over: Partial<ControlHost> = {}, replies: Record<string, unknown> 
     queued: 0,
     sid: liveSessionId('sid-1'),
     submit: vi.fn(),
+    voiceEnded: vi.fn(),
     ...over
   }
 
@@ -64,6 +65,16 @@ describe('control commands', () => {
     const stale = host({}, { 'session.steer': new Error('stale_generation') })
     await run('steer', stale.h, 'b')
     expect(stale.h.enqueue).toHaveBeenCalledWith('b')
+  })
+
+  it('/steer with a stop phrase ends voice, and shows no steer', async () => {
+    const steered = vi.fn()
+    const { h } = host({ steered }, { 'session.steer': { voice_stopped: true } })
+
+    await run('steer', h, 'stop')
+
+    expect(h.voiceEnded).toHaveBeenCalledOnce()
+    expect(steered).not.toHaveBeenCalled()
   })
 
   it('/stop interrupts with the execution generation', async () => {

@@ -158,6 +158,19 @@ describe('PromptQueue', () => {
     expect(u.gw.methods('prompt.cancel')).toEqual([])
   })
 
+  it('ends voice when a steered row is a stop phrase, held here or admitted: the turn got nothing', async () => {
+    const t = setup()
+    t.gw.handlers.set('session.steer', () => ({ voice_stopped: true }))
+    t.queue.hold(typed('stop'))
+    t.queue.steer(0)
+    await t.settle()
+    await admitted(t, 'stop')
+    t.queue.steer(0)
+    await t.settle()
+
+    expect(t.log).toEqual(['voice ended', 'voice ended'])
+  })
+
   it('steers a held prompt into the turn, and keeps one with images', async () => {
     const t = setup()
     t.queue.hold(typed('with image', [image]))

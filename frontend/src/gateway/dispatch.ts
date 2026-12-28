@@ -69,6 +69,11 @@ export function dispatcher(cx: EventCx, unknown: (type: string) => void = () => 
     // Another session's traffic (one being closed, or left by a switch) never reaches this pane;
     // with none shown, it waits for the switch in flight, which hands it back here once it settled.
     if (cx.life.routeEvent(ev) !== 'show') {
+      // Except the end of a recording its session was left with: the microphone is taken until then.
+      if (ev.type === 'voice.status' && ev.payload) {
+        cx.voice.onStatus(ev.payload, ev.session_id)
+      }
+
       return 'quiet'
     }
 

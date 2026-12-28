@@ -177,12 +177,11 @@ export class App implements ChatPorts {
     }).then(() => this.#end())
 
     const code = await this.#done.promise
-    this.voice.leave()
     // Bounded, as Ink's deferExitForClose: a dead socket must not hold the terminal. The plugin hears
     // that this pane stops showing the session (bounded too; a dead pane counts for nothing anyway).
     await Promise.all([
       s.viewer.leave(this.session.ref),
-      Promise.race([s.life.leaveAll('tui_shutdown'), new Promise(resolve => s.timers.timeout(() => resolve(undefined), QUIT_DETACH_MS))])
+      Promise.race([Promise.all([this.voice.leave(), s.life.leaveAll('tui_shutdown')]), new Promise(resolve => s.timers.timeout(() => resolve(undefined), QUIT_DETACH_MS))])
     ])
     this.dispose()
     // The record goes before the pane hands the terminal back: a `done` would outlive the session.
