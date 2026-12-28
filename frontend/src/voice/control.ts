@@ -264,6 +264,7 @@ export class Voice {
     const c: Capture = { ending: false, phase: 'starting', sent: Promise.resolve(), sid }
     this.#capture = c
     this.#partial = ''
+    this.#interrupted = undefined
     c.sent = this.#askStart(c)
   }
 
@@ -382,7 +383,8 @@ export class Voice {
     if (state === 'transcribing') {
       c.ending = true
       c.phase = c.phase === 'listening' ? 'transcribing' : c.phase
-    } else if (state === 'idle') {
+    } else if (state === 'idle' && c.phase !== 'listening') {
+      // One that comes while listening is the last recording's: Hermes says `transcribing` first.
       this.#forget(c)
     }
   }
@@ -408,7 +410,7 @@ export class Voice {
 
     // A recording's words are used once, and never when it was dropped, even if they come after the pane
     // forgot it; an interruption's belong to the session shown, not to one being switched to.
-    if (!text || (c ? !this.phase : this.#interrupted !== sid || this.#host.switching())) {
+    if (!text || (c ? c.phase !== 'listening' && c.phase !== 'transcribing' : this.#interrupted !== sid || this.#host.switching())) {
       return
     }
 

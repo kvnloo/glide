@@ -200,6 +200,21 @@ describe('a recording', () => {
     expect(p.app.stores.voice.phase).toBe('listening')
   })
 
+  it("keeps listening, and takes none of its words, when the last recording's end comes late", async () => {
+    const opening = Promise.withResolvers<unknown>()
+    const p = talking({ 'voice.record': r => (r['action'] === 'stop' ? { status: 'stopped' } : opening.promise) })
+    await p.press(RECORD)
+    await p.hear('voice.transcript', { text: 'the last one' })
+    expect(p.prompts()).toEqual([])
+
+    opening.resolve({ status: 'recording' })
+    await vi.waitFor(() => expect(p.app.stores.voice.phase).toBe('listening'))
+    await p.hear('voice.status', { state: 'idle' })
+    expect(p.app.stores.voice.phase).toBe('listening')
+    await p.press(RECORD)
+    expect(p.actions()).toEqual(['start', 'stop'])
+  })
+
   it('takes words without a recording only from an interruption', async () => {
     const p = talking()
     await p.hear('voice.transcript', { text: 'from another pane' })
